@@ -30,6 +30,7 @@ class Congestion(NamedTuple):
     per_constraint: np.ndarray  # the congestion term per settlement point, weights renormalized per constraint (PRC-03)
     plain: np.ndarray  # the same with plain weights, cut-off buses at zero
     cut_off_mu: np.ndarray  # per bus: the shadow price of the rows whose contingency cuts it off
+    largest_row: np.ndarray  # per settlement point: the outcome of the row whose term is largest there, "none" where no row reaches it
     rows_by_flags: dict[str, int]  # binding branches by their secured, monitored and limited flags (RAT-09)
     cut_lists: dict[str, int]  # our cut-off settlement points against ERCOT's SpCtg lists (NAM-07)
 
@@ -52,7 +53,8 @@ def check_hour(session, snapshot_id: str) -> dict | None:
     c = _congestion(resolved, net, W, points_frame, _ercot_cut_lists(session, snapshot_id))
 
     points = (prices.select(pl.col("settlement_point").alias("settlement_point_id"), pl.col("settlement_point_price").alias("price"))
-              .join(points_frame.with_columns(pl.Series("c", c.per_constraint), pl.Series("c_plain", c.plain)), on="settlement_point_id")
+              .join(points_frame.with_columns(pl.Series("c", c.per_constraint), pl.Series("c_plain", c.plain),
+                                              pl.Series("largest_row", c.largest_row, dtype=pl.String)), on="settlement_point_id")
               .join(net.settlement_points.select("settlement_point_id", "kind", "weight_dropped"), on="settlement_point_id"))
     observed = points["price"].to_numpy()
     # The published system price (NP4-523-CD) is the offset; the median of the fitted prices stands in when it is not archived.
@@ -73,6 +75,11 @@ def check_hour(session, snapshot_id: str) -> dict | None:
                               "fitted_median_minus_published": round(float(np.median(fitted) - system_price), 3) if system_price is not None else None}
     result["residual_histogram"] = histogram(residual, RESIDUAL_BINS)
     result["residual_by_kind"] = _by_kind(points, resid)
+    # Which kind of row moves each point's price most, over every point and over the points that miss: a kind
+    # that is rare among all points and common among the misses is where the residual comes from.
+    largest_row = points["largest_row"].to_numpy()
+    result["points_by_largest_row"] = {label: {str(k): int(n) for k, n in zip(*np.unique(largest_row[mask], return_counts=True))}
+                                       for label, mask in (("all", resid >= 0), ("residual_beyond_1", resid > 1), ("residual_beyond_5", resid > 5))}
     result["logical_resource_nodes"] = _trains(session, snapshot_id, points, resid)
     result.update(_cut_off_points(net, c.cut_off_mu, points, resid, plain))
     result["cut_off_under_binding_contingencies"] = c.cut_lists
@@ -92,6 +99,7 @@ def _congestion(resolved, net, W: sparse.csr_matrix, points_frame: pl.DataFrame,
     n_points = points_frame.height
     point_ids = points_frame["settlement_point_id"].to_list()
     per_constraint, plain, cut_off_mu = np.zeros(n_points), np.zeros(n_points), np.zeros(net.n_buses)
+    largest, largest_row = np.zeros(n_points), np.full(n_points, "none", dtype=object)
     rows_by_flags: dict[str, int] = {}
     flags = net.branches.select("is_secured", "is_monitored", "is_limited").rows()
     cut_lists = {"binding_contingencies_compared": 0, "binding_contingencies_ercot_lists_none": 0, "agree": 0, "only_ours": 0, "only_ercot": 0}
@@ -104,7 +112,10 @@ def _congestion(resolved, net, W: sparse.csr_matrix, points_frame: pl.DataFrame,
             continue
         s = sensitivity(row)
         connected = row.system.connected[:net.n_buses] if row.outcome == "used_contingency_islanding" else None
-        per_constraint += _renormalized(W, connected) @ s
+        term = _renormalized(W, connected) @ s
+        per_constraint += term
+        above = np.abs(term) > largest
+        largest[above], largest_row[above] = np.abs(term)[above], row.outcome
         plain += W @ s
         if connected is not None:
             cut_off_mu += row.shadow_price * ~connected
@@ -118,7 +129,7 @@ def _congestion(resolved, net, W: sparse.csr_matrix, points_frame: pl.DataFrame,
             cut_lists["agree"] += len(ours & theirs)
             cut_lists["only_ours"] += len(ours - theirs)
             cut_lists["only_ercot"] += len(theirs - ours)
-    return Congestion(per_constraint, plain, cut_off_mu, rows_by_flags, cut_lists)
+    return Congestion(per_constraint, plain, cut_off_mu, largest_row, rows_by_flags, cut_lists)
 
 
 def _by_kind(points: pl.DataFrame, resid: np.ndarray) -> dict:

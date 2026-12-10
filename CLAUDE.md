@@ -304,8 +304,11 @@ the DAM cleared, and comparing the two network models.
 1. **GTC members** (PRC-04). ERCOT publishes the DAM's GTC limits in the GTL workbook
    (NP3-766-M) and the member branches only in NP3-770-M, one PDF per constraint, which the
    repo does not read. The price check borrows the members from the CRR month's file and
-   marks the rows whose member list is incomplete. The hours where a GTC binds are the
-   hours the price check misses. Reading the PDFs is the user's call.
+   marks the rows whose member list is incomplete. A point whose price is moved most by
+   such a row misses far more often than any other point, and the flow check is off by
+   hundreds of MW on those rows; they are a small share of all misses, because few points
+   are led by one (`points_by_largest_row` in each hour's report). Reading the PDFs is the
+   user's call.
 2. **What a contingency disconnects** (NAM-07, PRC-03). When a contingency cuts buses off
    from the grid, the network zeroes their settlement point weights and renormalizes the
    rest. ERCOT publishes which settlement points each contingency disconnects (the DAM
@@ -332,6 +335,13 @@ the DAM cleared, and comparing the two network models.
 5. **The awards lag.** The 60-day disclosure arrives two months after the models, so the
    flow check runs on the newest day with both. Nothing to do but keep capturing.
 
+Before these, one finding of the price check to run down: **the hours with a shared
+offset**. In a few hours every settlement point misses by nearly the same amount
+(`system_price.fitted_median_minus_published` is far from zero), and those hours hold most
+of the large misses. A miss shared by every point means one binding row's shift factors
+are off by a constant, which is a row whose effect at the slack bus is wrong. Start with
+one such hour: drop each binding row in turn and see which one the offset follows.
+
 The two models rate the same branch differently. `core.diff_branch` records both sides;
 the difference is a result of the comparison, not a choice (RAT-04).
 
@@ -346,22 +356,33 @@ Then:
 8. **Viewer**: the coverage table on a real pair; `diff_load` in the side panel; the DAM
    load column labelled LDF, because the DAM RAW gives every load zero MW.
 9. **Smaller leftovers**: count the duplicate rating, match and GTC rows a de-duplication
-   resolves (RAT-12); the small offset between the fitted and the published system price
-   in hours with few binding rows (`system_price.fitted_median_minus_published`); the
-   injections and LDF checks run only by hand.
-10. **Planning-stage inputs** as the user asks, and the EWS report type ids for
-    transmission outage reports.
+   resolves (RAT-12); the injections and LDF checks run only by hand.
+10. **Planning-stage inputs** as the user asks. The archive-only products have no parser:
+    the transmission outage snapshots (`NP3-157-CD`) and the real-time shift factors
+    (`NP6-607-CD`) get one when a use names it. The shift factors are ERCOT's own, so a
+    check of ours against them is the direct test of the network, on the real-time model.
 11. **A cross-model network** on one bus set. The rule for a CRR bus that maps to two DAM
     buses is the user's.
 12. **A second copy of the data.** One pull and one archive exist, on this Mac, excluded
     from Time Machine. EWS keeps DAM models for 31 days, so a disk loss is permanent. The
     `rsync` in the README, on a schedule, would give a second copy.
+13. **ERCOT's change of login.** ERCOT is replacing digital certificates with a username,
+    password and second factor, application by application. It has not yet said how API
+    accounts and EWS will authenticate. Until it does there is nothing to change; when it
+    does, `archive/ews.py` (the certificate and the signature) is the code it touches.
+14. **A table of ERCOT's rules.** The register lists our choices, so it cannot show a rule
+    of ERCOT's that the code does not model, and its rows carry no effective date. A second
+    table indexed by Protocols paragraph (the rule, its effective date, implemented with
+    its register row, not modelled, or not applicable because nothing is re-cleared) would.
+    Each row needs the paragraph read first. Whether to build it is the user's call.
 
 Open register rows: RAT-05, RAT-11, NAM-06, NAM-07, PRC-04, TOP-04, TOP-07, TOP-11, SP-06,
 SP-07, MAT-06, MAT-07.
 
 Decisions that are the user's: a daily wake for the Mac; Julia for the PowerFlowData.jl
-cross-check; capturing every DAM day; where the second copy goes.
+cross-check; capturing every DAM day; where the second copy goes; whether to fetch every
+posting of the ancillary service demand curves and the resource shift factors
+(`SYS-608-CD`), both left listed for their size.
 
 ## Environment
 
