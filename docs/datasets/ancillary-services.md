@@ -17,9 +17,9 @@ network layers reads them.
 
 The Public API archive, like the DAM prices (dam-prices.md). The plan, the prices and the
 quantities sold are small and fetched daily. A posting of the curves holds two delivery
-dates and is megabytes, and the Public API keeps every posting for years, so NP4-212-CD is
-listed and not fetched: a sample was archived by hand (the first weeks of the curves and a
-few recent days). Fetching more means setting `is_fetched=True` for the run.
+dates and is megabytes, and a delivery date's curves are the same in every posting that
+carries it, so NP4-212-CD is fetched at one posting a day (`daily_snapshot`: the first
+posting of each Central day), which holds every delivery date.
 
 ## Package layout
 

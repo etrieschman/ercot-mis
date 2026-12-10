@@ -80,10 +80,10 @@ PRODUCTS: dict[str, Product] = {
         Product("NP4-732-CD", "Wind Power Production - Hourly Averaged Actual and Forecasted Values", "Public", "public_api", False, 13028),
         Product("NP4-737-CD", "Solar Power Production - Hourly Averaged Actual and Forecasted Values", "Public", "public_api", False, 13483),
         Product("NP6-86-CD", "SCED Shadow Prices and Binding Transmission Constraints", "Public", "public_api", False, 12302),
-        # Reserves: the quantities ERCOT plans and what cleared in the DAM are fetched (small files, no parser yet). The demand
-        # curves and the weekly real-time files are megabytes per document and the Public API keeps them for years, so they
-        # are listed, with a sample of the curves archived by hand. A weekly workbook holds the year to date, a sheet per month.
-        Product("NP4-212-CD", "DAM and SCED Ancillary Service Demand Curves", "Public", "public_api", False, 24893),
+        # Reserves: ERCOT's demand curves, the quantities it plans and what cleared in the DAM. A posting of the curves holds
+        # two delivery dates and a date's curves are the same in every posting, so one posting a day is every date.
+        # The weekly real-time workbooks are listed: each holds the year to date, a sheet per month, so one a year is the year.
+        Product("NP4-212-CD", "DAM and SCED Ancillary Service Demand Curves", "Public", "public_api", True, 24893, daily_snapshot=True),
         Product("NP4-33-CD", "DAM Ancillary Service Plan", "Public", "public_api", True, 12316),
         Product("NP4-188-CD", "DAM Clearing Prices for Capacity", "Public", "public_api", True, 12329),
         Product("NP4-532-CD", "DAM Total Ancillary Services Sold", "Public", "public_api", True, 24888),

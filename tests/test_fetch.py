@@ -127,6 +127,16 @@ def test_a_daily_snapshot_keeps_the_first_posting_of_each_day(tmp_path, payloads
         assert mis.fetch("NP3-157-CD").is_empty()  # the day's later postings are not the snapshot
 
 
+def test_a_daily_snapshot_without_operating_dates_goes_by_the_central_day_of_posting():
+    from ercot_mis.archive.fetch import wanted
+    from ercot_mis.archive.products import get_product
+
+    posted = [datetime(2026, 9, 14, 9, tzinfo=timezone.utc), datetime(2026, 9, 14, 22, tzinfo=timezone.utc), datetime(2026, 9, 15, 6, tzinfo=timezone.utc)]
+    listed = pl.DataFrame({"doc_id": ["a", "b", "c"], "file_name": ["a.zip", "b.zip", "c.zip"], "operating_date": [None, None, None], "posted_at": posted},
+                          schema_overrides={"operating_date": pl.String})
+    assert list(wanted(get_product("NP4-212-CD"), listed)["doc_id"]) == ["a", "c"]  # 06:00 UTC on the 15th is 01:00 Central on the 15th
+
+
 def test_kept_hours_keep_only_the_postings_of_those_central_hours(tmp_path, payloads):
     docs = [(_doc("a", payloads["a"], days_ago=KEPT_HOUR, name="a_csv.zip"), payloads["a"]),  # 04:00 Central
             (_doc("b", payloads["b"], days_ago=KEPT_HOUR - 1 / 24, name="b_csv.zip"), payloads["b"]),  # 05:00 Central

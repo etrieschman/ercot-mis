@@ -69,7 +69,7 @@ belongs to `~/dev/ftr_align`, which reads what this repo writes.
 | CRR scope | annual auctions (every sequence and update) and monthly, with each auction's posted results |
 | DAM scope | network models for every day, prices, shadow prices, the system price, the pricing inputs and the 60-day disclosure's awards |
 | shift factors | ERCOT's real-time ones come over EWS only: `NP6-607-CD` (settlement points) is archived, two postings a day (`kept_hours`), with no parser yet; `SYS-608-CD` (resources) is listed, not fetched |
-| archive-only products | fetched and kept as sent, with no parser until a use names one: the transmission outage schedule (`NP3-157-CD`, one snapshot a day), the real-time shift factors, the ancillary service plan with what cleared in the DAM, and unplanned resource outages. ERCOT's ancillary service demand curves (`NP4-212-CD`) are listed, with a sample archived. `docs/datasets/planning-inputs.md` lists them. A public product is fetched only when a use is named, because the Public API keeps every posting for years; an EWS product is fetched as soon as it may be needed |
+| archive-only products | fetched and kept as sent, with no parser until a use names one: the transmission outage schedule (`NP3-157-CD`, one snapshot a day), the real-time shift factors, and unplanned resource outages. The ancillary service products have a parser: the plan, what cleared in the DAM, and ERCOT's demand curves (`NP4-212-CD`, one posting a day, because a posting holds two delivery dates and a date's curves are the same in every posting). `docs/datasets/planning-inputs.md` lists them. A public product is fetched only when a use is named, because the Public API keeps every posting for years; an EWS product is fetched as soon as it may be needed |
 | CSV and XML | where an EWS listing posts a report in both, the XML copies are not fetched (`fetch.wanted`) |
 | schedule | a daily launchd job (`scripts/daily_pull.py`), because EWS keeps nothing past a product's display window |
 
@@ -400,9 +400,8 @@ Open register rows: RAT-05, RAT-11, NAM-06, NAM-07, PRC-04, TOP-04, TOP-07, TOP-
 SP-07, MAT-06, MAT-07.
 
 Decisions that are the user's: a daily wake for the Mac; Julia for the PowerFlowData.jl
-cross-check; capturing every DAM day; where the second copy goes; whether to fetch every
-posting of the ancillary service demand curves and the resource shift factors
-(`SYS-608-CD`), both left listed for their size.
+cross-check; capturing every DAM day; where the second copy goes; whether to fetch the
+resource shift factors (`SYS-608-CD`), left listed for their size.
 
 ## Environment
 
