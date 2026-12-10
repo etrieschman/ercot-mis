@@ -50,7 +50,7 @@ def check_hour(session, snapshot_id: str) -> dict | None:
     system = DcSystem(net)
     resolved = resolve_dam(session, snapshot_id, net, system, shadow)
     W, points_frame = weight_matrix(net)
-    c = _congestion(resolved, net, W, points_frame, _ercot_cut_lists(session, snapshot_id))
+    c = congestion(resolved, net, W, points_frame, _ercot_cut_lists(session, snapshot_id))
 
     points = (prices.select(pl.col("settlement_point").alias("settlement_point_id"), pl.col("settlement_point_price").alias("price"))
               .join(points_frame.with_columns(pl.Series("c", c.per_constraint), pl.Series("c_plain", c.plain),
@@ -94,7 +94,7 @@ def _ercot_cut_lists(session, snapshot_id: str) -> dict[str, set[str]]:
     return {ctg: set(g["settlement_point_name"]) for (ctg,), g in spctg.group_by("ctg")}
 
 
-def _congestion(resolved, net, W: sparse.csr_matrix, points_frame: pl.DataFrame, ercot_cut: dict[str, set[str]]) -> Congestion:
+def congestion(resolved, net, W: sparse.csr_matrix, points_frame: pl.DataFrame, ercot_cut: dict[str, set[str]]) -> Congestion:
     """Every applied row's shadow price times its shift factors, summed per settlement point, with and without the renormalization of PRC-03."""
     n_points = points_frame.height
     point_ids = points_frame["settlement_point_id"].to_list()

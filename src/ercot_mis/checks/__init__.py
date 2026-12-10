@@ -7,6 +7,7 @@ is a report, never a pass or fail: it writes JSON under ``data/reports/<check>/`
 - ``binding``: the DAM's binding constraints of one hour, resolved onto the network
 - ``prices``: published prices rebuilt from shadow prices and shift factors
 - ``flows``: the DAM's awards pushed through the network, against ERCOT's flows
+- ``service_state``: the prices rebuilt with one branch's posted service state changed, for every branch whose state changes within the day
 - ``injections``: whether the awards balance every hour
 - ``ldf``: ERCOT's load distribution factors against the DAM load file
 - ``network``: the DC solve on assembled networks, ties kept and contracted

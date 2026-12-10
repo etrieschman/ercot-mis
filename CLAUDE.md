@@ -269,6 +269,7 @@ src/ercot_mis/
     prices.py       the price identity per DAM hour
     crr_prices.py   the CRR auction's shadow prices per time-of-use block on the monthly CRR model
     flows.py        the awards through the network against ERCOT's flows
+    service_state.py  the price identity with one branch's posted service state changed, for each branch whose state changes within the day
     injections.py   the awards balance per hour
     ldf.py          ERCOT's load distribution factors against the Ld file
     network.py      the DC solve, ties kept and contracted
@@ -276,7 +277,7 @@ src/ercot_mis/
     register.py     a measurement for every register row no other check covers
   viewer/           a single-file network viewer; its output is CEII
 demo/tour.ipynb              the walkthrough of every call; pulls into demo/data/
-scripts/check.py             runs one check: prices, flows, crr_prices, injections, ldf, network, identity, register
+scripts/check.py             runs one check: prices, flows, service_state, crr_prices, injections, ldf, network, identity, register
 scripts/daily_pull.py        fetch, build, the price, flow and CRR price checks, the at-risk line; launchd template in scripts/launchd/
 scripts/urgent_pull.py       EWS products only; run when the daily pull's notification says data is at risk
 scripts/probe.py             what EWS offers for each product
@@ -336,30 +337,44 @@ the DAM cleared, and comparing the two network models.
 5. **The awards lag.** The 60-day disclosure arrives two months after the models, so the
    flow check runs on the newest day with both. Nothing to do but keep capturing.
 
-Before these, one finding of the price check to run down: **the hours where the median
-point misses**. In a few hours the median settlement point misses by dollars
+Before these, one finding of the price check: **the hours where the median point misses**.
+In a few hours the median settlement point misses by dollars
 (`system_price.fitted_median_minus_published` is far from zero), so more than half the
-points miss on the same side, and those hours hold most of the large misses. They are of
-two kinds (`residual_histogram`). In one, nearly every point misses by the same amount: the
-points agree with each other and disagree with the published system price. No single
-row's shadow price moves with that amount from hour to hour, no row's term is the same at
-every point, and the slack bus is the same as on the days before. On one such day ERCOT
-prices every electrical bus of the slack's substation (NP4-183-CD) at the system price, and
-our term there is zero: the reference and the system price are right. Price differences do
-not depend on the reference, so the model has the price gap between that substation and
-the rest of the grid wrong, and that one error shows at every other point. Which rows carry
-it is not found. In the other kind the misses are spread in both directions, which is shift
-factors wrong at many points. The flow check is further off than the price check on every
-day: a binding row's flow should be ERCOT's, and a tenth of the rows miss by tens of MW.
+points miss on the same side, and those hours hold most of the large misses.
 
-ERCOT's own real-time shift factors (`NP6-607-CD`: per SCED run, constraint, contingency and
-settlement point) are the exact tool. Where a constraint and contingency bind in the DAM
-hour and in a SCED run of that hour, ours and ERCOT's agree at nearly every point once one
-constant per row is removed (the real-time reference is not the DAM's slack), and the few
-points that do not agree are exact discrepancies to run down. Few rows bind in both
-markets in one hour. The step is a parser and a check that makes this comparison for every
-archived posting. The standard is exact reproduction: a fix comes from a practice or an
-analysis with an exact answer, never from a fit.
+The cause found so far is the service state of one branch. ERCOT posts one model per hour,
+and a branch on outage for part of a day is out in some hours' RAW (status zero, its end
+buses isolated) and in service in the others. On several of these days the prices close
+only with such a branch in service in hours where the posted model has it out. With that
+one branch put in, the identity holds to cents at every point on some days, and most of
+the miss goes on others. On the day studied closest the shared miss is, hour by hour, a
+fixed multiple of one binding row's shadow price, and the branch is a line into the slack's
+substation next to that row. `checks/service_state.py` makes the test for one hour of a
+day: every branch whose state changes within the day has its state changed, one at a time,
+and the residual is rebuilt (`scripts/check.py service_state`, reports under
+`data/reports/service_state/`). Our reading of the RAW is right (TOP-03): the posted model
+and the network the DAM cleared on differ. Nothing is corrected, because a branch's state
+comes from ERCOT's file and prices are a diagnostic, never a source. What is not known:
+
+- Why they differ. An outage may have ended early, moved or been withdrawn between the
+  model's posting and the DAM's run. The transmission outage snapshots (`NP3-157-CD`, one a
+  day) carry each outage's planned times as of each day, so a parser for them and a
+  comparison with the hourly models' states is the exact test, on the days since the
+  snapshots began.
+- The days where one change closes only part of the miss, or none. Two or more branches of
+  one outage would do that; the check changes one at a time. A branch out all day in every
+  posted model and in service in the clearing would not be found at all.
+- The hours where the misses are spread in both directions, and the flow check, which is
+  further off than the price check on every day: a tenth of the binding rows miss ERCOT's
+  flow by tens of MW. The same cause may be behind both; the check has not been run on
+  those hours as a set.
+
+The check runs by hand, because it solves the hour once per branch. ERCOT's real-time shift
+factors (`NP6-607-CD`) test the real-time network, not the DAM's: where a constraint and
+contingency bind in both markets in one hour, ours and ERCOT's agree at nearly every point
+once one constant per row is removed. They do not explain a DAM miss. The standard is exact
+reproduction: a fix comes from a practice or an analysis with an exact answer, never from a
+fit.
 
 The two models rate the same branch differently. `core.diff_branch` records both sides;
 the difference is a result of the comparison, not a choice (RAT-04).
@@ -367,7 +382,8 @@ the difference is a result of the comparison, not a choice (RAT-04).
 Then:
 
 6. **Register rows the measurements reopened**: TOP-03 and TOP-04 (branches the CRR
-   Outages file names are in service in the RAW), TOP-06 (the CRR network keeps more than
+   Outages file names are in service in the RAW; in the DAM, a branch the hourly model has
+   out was in service in the clearing on some days), TOP-06 (the CRR network keeps more than
    one swing record), NAM-01 (a few CRR line names run from the to end).
 7. **Combined-cycle trains on several buses** take an equal share per unit (SP-05). An
    ERCOT product that publishes unit limits would replace the equal split with Protocols
@@ -376,10 +392,11 @@ Then:
    load column labelled LDF, because the DAM RAW gives every load zero MW.
 9. **Smaller leftovers**: count the duplicate rating, match and GTC rows a de-duplication
    resolves (RAT-12); the injections and LDF checks run only by hand.
-10. **Planning-stage inputs** as the user asks. The archive-only products have no parser:
-    the transmission outage snapshots (`NP3-157-CD`) and the real-time shift factors
-    (`NP6-607-CD`) get one when a use names it. The shift factors are ERCOT's own, so a
-    check of ours against them is the direct test of the network, on the real-time model.
+10. **Planning-stage inputs** as the user asks. The archive-only products have no parser.
+    The transmission outage snapshots (`NP3-157-CD`) now have a named use: each outage's
+    planned times against the hourly models' service states, for the finding above. The
+    real-time shift factors (`NP6-607-CD`) are ERCOT's own, so a check of ours against them
+    is the direct test of the network, on the real-time model.
 11. **A cross-model network** on one bus set. The rule for a CRR bus that maps to two DAM
     buses is the user's.
 12. **A second copy of the data.** One pull and one archive exist, on this Mac, excluded

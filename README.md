@@ -66,7 +66,8 @@ uv run python scripts/check.py prices --day 2026-09-30
 ```
 
 `prices` rebuilds every DAM settlement point price from the binding constraints; `flows` pushes
-the DAM's own awards through the network; `crr_prices` rebuilds the CRR auction's settlement
+the DAM's own awards through the network; `service_state` rebuilds one hour's prices with the
+posted service state of each branch that changes within the day changed, one at a time; `crr_prices` rebuilds the CRR auction's settlement
 point shadow prices on the monthly CRR model; `register` measures every row of
 `docs/assumptions.md` that no other check covers. The script's docstring lists the rest.
 
