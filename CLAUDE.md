@@ -338,11 +338,17 @@ the DAM cleared, and comparing the two network models.
 Before these, one finding of the price check to run down: **the hours where the median
 point misses**. In a few hours the median settlement point misses by dollars
 (`system_price.fitted_median_minus_published` is far from zero), so more than half the
-points miss on the same side, and those hours hold most of the large misses. It is not one
-binding row off by a constant: on the worst days no row's shadow price moves with the
-offset from hour to hour. Start with one such hour and split its residual by load zone and
-by the row that leads at each point, to see whether the miss covers the system or one side
-of a constraint.
+points miss on the same side, and those hours hold most of the large misses. They are of
+two kinds (`residual_histogram`). In one, nearly every point misses by the same amount: the
+points agree with each other and disagree with the published system price. No single
+row's shadow price moves with that amount from hour to hour, and the slack bus is the same
+as on the days before. The exact test is ERCOT's published price at the slack's electrical
+bus (NP4-183-CD) against the system price: equal, and a row's shift factors are wrong
+everywhere but near the slack; unequal, and ERCOT's reference is not the RAW's swing bus in
+that hour. It needs the electrical bus of the slack, and no settlement point sits wholly on
+the slack. In the other kind the misses are spread in both directions, which is shift
+factors wrong at many points. The standard is exact reproduction: a fix comes from a
+practice or an analysis with an exact answer, never from a fit.
 
 The two models rate the same branch differently. `core.diff_branch` records both sides;
 the difference is a result of the comparison, not a choice (RAT-04).
@@ -372,11 +378,12 @@ Then:
     password and second factor, application by application. It has not yet said how API
     accounts and EWS will authenticate. Until it does there is nothing to change; when it
     does, `archive/ews.py` (the certificate and the signature) is the code it touches.
-14. **A table of ERCOT's rules.** The register lists our choices, so it cannot show a rule
-    of ERCOT's that the code does not model, and its rows carry no effective date. A second
-    table indexed by Protocols paragraph (the rule, its effective date, implemented with
-    its register row, not modelled, or not applicable because nothing is re-cleared) would.
-    Each row needs the paragraph read first. Whether to build it is the user's call.
+14. **Tracking ERCOT's rules as they change.** The Protocols are not clear enough to be
+    the test; reproducing what ERCOT cleared is. What is missing is a way to see when a rule
+    changed and which register rows it touches: the register's rows carry no effective
+    date, and nothing watches the documents they cite. The step is to archive each cited
+    Protocols section and product README with its hash and effective date, name them in the
+    register rows, and flag the rows whose document changed. Not started.
 
 Open register rows: RAT-05, RAT-11, NAM-06, NAM-07, PRC-04, TOP-04, TOP-07, TOP-11, SP-06,
 SP-07, MAT-06, MAT-07.

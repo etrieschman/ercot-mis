@@ -27,8 +27,10 @@ cannot wait.
 | Reserves: the planned quantities and what cleared in the DAM | NP4-33-CD DAM Ancillary Service Plan; NP4-188-CD DAM Clearing Prices for Capacity; NP4-532-CD DAM Total Ancillary Services Sold (all fetched) |
 | Reserves: ERCOT's demand curves, per hour and product as quantity and price points | NP4-212-CD DAM and SCED Ancillary Service Demand Curves (listed; each posting holds two days and is megabytes, so only a sample is archived: the first weeks after the curves began and a few recent days) |
 | Reserves in real time, one weekly workbook each | NP6-795-ER clearing prices for capacity, NP6-794-ER capability available for reserves and NP6-792-ER price adders, all by SCED interval (listed; one workbook of each is archived as a sample) |
-| Load | NP6-345-CD Actual System Load by Weather Zone; NP3-565-CD Seven-Day Load Forecast; NP4-159-CD Load Distribution Factors (fetched; dam-prices.md) |
-| Wind and solar | NP4-732-CD and NP4-737-CD, hourly actual and forecast |
+| Load as it happened | NP6-235-CD System-Wide Demand; NP6-346-CD by forecast zone; NP6-345-CD by weather zone; NP6-344-CD by study area. No product gives load by bus: NP4-159-CD Load Distribution Factors (fetched; dam-prices.md) give each load's share of its zone |
+| Load forecasts | NP3-560-CD seven days ahead by forecast zone, NP3-561-CD by weather zone, NP3-565-CD by model and weather zone, NP3-566-CD by model and study area, each posted hourly; NP3-562-CD within the hour, by weather zone |
+| Wind and solar as they happened and as forecast | NP4-732-CD and NP4-737-CD, hourly actual and forecast; NP4-742-CD and NP4-745-CD the same by region; NP4-442-CD and NP4-443-CD the forecasts by model; NP4-751-CD and NP4-752-CD within the hour; NP4-733-CD and NP4-738-CD five-minute actuals |
+| Forecast error | not a product: a forecast posting set against the actual, for the lead time the posting's hour gives. The Public API keeps every posting, so every lead time up to seven days can be rebuilt later |
 | Real-time counterpart of the DAM shadow prices | NP6-86-CD SCED Shadow Prices and Binding Transmission Constraints |
 
 ## What the Public API does not have
