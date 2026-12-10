@@ -3,7 +3,8 @@
 A product is named by its EMIL id. ``source`` says which API serves it (EWS or the Public API),
 ``is_fetched`` whether ``fetch`` downloads its documents or only lists them, ``report_type_id`` the
 EWS handle, and ``display_days`` how long EWS keeps a document. ``daily_snapshot`` marks a report whose
-every posting is the whole report, so ``fetch`` keeps one a day. Adding a dataset starts here.
+every posting is the whole report, so ``fetch`` keeps one a day. ``kept_hours`` are the hours of the Central
+day whose postings ``fetch`` keeps, for an hourly report sampled to save space; empty keeps every hour. Adding a dataset starts here.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ class Product:
     report_type_id: int | None = None
     display_days: int | None = None
     daily_snapshot: bool = False
+    kept_hours: tuple[int, ...] = ()
 
 
 PRODUCTS: dict[str, Product] = {
@@ -52,8 +54,9 @@ PRODUCTS: dict[str, Product] = {
         # The Outage Scheduler's proposed, approved, accepted, rejected and withdrawn transmission outages, reposted whole every hour.
         Product("NP3-157-CD", "Consolidated Transmission Outage Report", "ECEII", "ews", True, 13446, 3, daily_snapshot=True),
         Product("NP6-6-CD", "NSA Active Constraints", "ECEII", "ews", False, 12305),
-        # ERCOT's own real-time shift factors, EWS only: archived for the hours a SCED constraint binds, no parser yet.
-        Product("NP6-607-CD", "SCED Settlement Point Shift Factors", "Secure", "ews", True, 16013, 31),
+        # ERCOT's own real-time shift factors, EWS only, posted every hour; no parser yet. Two postings a day are kept,
+        # one before dawn and one in the late afternoon: enough to hold our shift factors against ERCOT's at low and high load.
+        Product("NP6-607-CD", "SCED Settlement Point Shift Factors", "Secure", "ews", True, 16013, 31, kept_hours=(4, 17)),
         Product("SYS-608-CD", "SCED Resource Shift Factors", "Secure", "ews", False, 12354, 31),
         Product("NP3-966-ER", "60-Day DAM Disclosure Reports", "Public", "public_api", True, 13051),
         Product("NP4-183-CD", "DAM Hourly LMPs", "Public", "public_api", True, 12328),

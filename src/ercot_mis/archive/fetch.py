@@ -69,13 +69,15 @@ def wanted(spec: Product, listed: pl.DataFrame) -> pl.DataFrame:
     """The listed documents a fetch downloads.
 
     ERCOT posts some reports twice, as CSV and as XML: where a listing has both, the XML copies are left.
-    A daily snapshot keeps each listing day's first posting.
+    A daily snapshot keeps each listing day's first posting. A product with ``kept_hours`` keeps the postings of those Central hours.
     """
     name = pl.col("file_name").str.to_lowercase()
     if not listed.filter(name.str.ends_with("csv.zip")).is_empty():
         listed = listed.filter(~name.str.ends_with("xml.zip"))
     if spec.daily_snapshot:
         listed = listed.sort("posted_at").unique("operating_date", keep="first", maintain_order=True)
+    if spec.kept_hours:
+        listed = listed.filter(pl.col("posted_at").dt.convert_time_zone(TZ.key).dt.hour().is_in(spec.kept_hours))
     return listed
 
 

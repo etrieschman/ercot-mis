@@ -44,8 +44,11 @@ cannot wait.
   earlier, for the outages still listed. The CRR package's own Outages file is parsed
   (`raw.crr_outages`) and is the list ERCOT put into that model. NP3-154-CD (high impact
   outages submitted late) and NP3-158-ER (the scheduler's daily comments) are not listed.
-- **ERCOT's real-time shift factors**: NP6-607-CD, by settlement point, for the hours a
-  SCED constraint binds (fetched); SYS-608-CD, by resource (listed).
+- **ERCOT's real-time shift factors**: NP6-607-CD, by settlement point, posted every hour.
+  Neither the DAM nor the CRR work needs them; they are kept because EWS is their only
+  channel, and they are ERCOT's own shift factors to hold ours against. Two postings a day
+  are fetched, one before dawn and one in the late afternoon (`kept_hours`); the first
+  month was fetched whole. SYS-608-CD, by resource, is listed.
 - **CSV and XML.** ERCOT posts some EWS reports twice, as CSV and as XML. Where a listing
   has both, the fetch leaves the XML copies (`fetch.wanted`).
 - **CRR auction results**: awards, bids and offers, binding constraints and clearing

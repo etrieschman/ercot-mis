@@ -9,6 +9,7 @@ from ercot_mis.archive.documents import RemoteDoc
 from ercot_mis.archive.ews import EwsError
 
 NOW = datetime(2026, 9, 15, 12, tzinfo=timezone.utc)
+KEPT_HOUR = 1 + 3 / 24  # days before NOW of 04:00 Central the day before, an hour the shift factor product keeps
 
 
 def _doc(doc_id, payload, days_ago=1, size=None, operating_date=None, name=None):
@@ -109,7 +110,8 @@ def test_operating_dates_select_days(tmp_path, payloads):
 
 
 def test_xml_copies_are_left_where_a_listing_has_csv(tmp_path, payloads):
-    docs = [(_doc("a", payloads["a"], name="report_csv.zip"), payloads["a"]), (_doc("b", payloads["b"], name="report_xml.zip"), payloads["b"])]
+    docs = [(_doc("a", payloads["a"], days_ago=KEPT_HOUR, name="report_csv.zip"), payloads["a"]),
+            (_doc("b", payloads["b"], days_ago=KEPT_HOUR, name="report_xml.zip"), payloads["b"])]
     with _mis(tmp_path, FakeSource(docs)) as mis:
         assert list(mis.fetch("NP6-607-CD")["doc_id"]) == ["a"]
     with _mis(tmp_path, FakeSource(docs[1:])) as mis:  # a listing with no CSV keeps its XML
@@ -123,6 +125,14 @@ def test_a_daily_snapshot_keeps_the_first_posting_of_each_day(tmp_path, payloads
     with _mis(tmp_path, FakeSource(docs)) as mis:
         assert list(mis.fetch("NP3-157-CD")["doc_id"]) == ["a", "c"]
         assert mis.fetch("NP3-157-CD").is_empty()  # the day's later postings are not the snapshot
+
+
+def test_kept_hours_keep_only_the_postings_of_those_central_hours(tmp_path, payloads):
+    docs = [(_doc("a", payloads["a"], days_ago=KEPT_HOUR, name="a_csv.zip"), payloads["a"]),  # 04:00 Central
+            (_doc("b", payloads["b"], days_ago=KEPT_HOUR - 1 / 24, name="b_csv.zip"), payloads["b"]),  # 05:00 Central
+            (_doc("c", payloads["c"], days_ago=KEPT_HOUR - 13 / 24, name="c_csv.zip"), payloads["c"])]  # 17:00 Central
+    with _mis(tmp_path, FakeSource(docs)) as mis:
+        assert sorted(mis.fetch("NP6-607-CD")["doc_id"]) == ["a", "c"]
 
 
 def test_tracked_products_are_listed_not_fetched(tmp_path):
