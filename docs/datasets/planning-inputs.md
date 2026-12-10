@@ -24,8 +24,9 @@ cannot wait.
 | The same, aggregated, two days later | NP3-909-ER 2-Day DAM Bids and Offers; NP3-907-EX 2-Day DAM Energy Curves |
 | PTP obligations cleared in the DAM, by settlement point | NP4-194-CD |
 | Generation outages | NP1-346-ER Unplanned Resource Outages (fetched); NP3-233-CD Hourly Resource Outage Capacity; NP3-161-CD planned outage capacity margin |
-| Reserves: the demand curves, the planned quantities and what cleared in the DAM | NP4-212-CD DAM and SCED Ancillary Service Demand Curves; NP4-33-CD DAM Ancillary Service Plan; NP4-188-CD DAM Clearing Prices for Capacity; NP4-532-CD DAM Total Ancillary Services Sold (all fetched) |
-| Reserves in real time, one weekly file each | NP6-795-ER clearing prices for capacity, NP6-794-ER capability available for reserves and NP6-792-ER price adders, all by SCED interval (all fetched) |
+| Reserves: the planned quantities and what cleared in the DAM | NP4-33-CD DAM Ancillary Service Plan; NP4-188-CD DAM Clearing Prices for Capacity; NP4-532-CD DAM Total Ancillary Services Sold (all fetched) |
+| Reserves: ERCOT's demand curves, per hour and product as quantity and price points | NP4-212-CD DAM and SCED Ancillary Service Demand Curves (listed; each posting holds two days and is megabytes, so only a sample is archived: the first weeks after the curves began and a few recent days) |
+| Reserves in real time, one weekly workbook each | NP6-795-ER clearing prices for capacity, NP6-794-ER capability available for reserves and NP6-792-ER price adders, all by SCED interval (listed; one workbook of each is archived as a sample) |
 | Load | NP6-345-CD Actual System Load by Weather Zone; NP3-565-CD Seven-Day Load Forecast; NP4-159-CD Load Distribution Factors (fetched; dam-prices.md) |
 | Wind and solar | NP4-732-CD and NP4-737-CD, hourly actual and forecast |
 | Real-time counterpart of the DAM shadow prices | NP6-86-CD SCED Shadow Prices and Binding Transmission Constraints |

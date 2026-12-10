@@ -119,6 +119,21 @@ def test_dam_lines_and_loads():
     assert table.to_pylist()[0]["10th_target_load_name"] is None
 
 
+def test_ancillary_service_files_are_told_apart_by_their_header():
+    from ercot_mis.raw import ancillary_services
+
+    member = ancillary_services.classify_member("as.csv")
+    curve = ancillary_services.parse_member(member, b"DeliveryDate,HourEnding,ASType,DemandCurvePoint,Quantity,Price,RepeatedHourFlag\n01/02/2030,01:00,RRS,2,40,5000.5,N\n")
+    assert curve["as_demand_curves"].to_pylist() == [{"delivery_date": "01/02/2030", "hour_ending": "01:00", "as_type": "RRS", "demand_curve_point": 2,
+                                                      "quantity": 40.0, "price": 5000.5, "repeated_hour_flag": "N"}]
+    plan = ancillary_services.parse_member(member, b"DeliveryDate,HourEnding,AncillaryType,Quantity,DSTFlag\n01/02/2030,01:00,RRS,2500,N\n")
+    assert plan["dam_as_plan"].to_pylist()[0]["quantity"] == 2500.0
+    price = ancillary_services.parse_member(member, b"DeliveryDate,HourEnding,AncillaryType,MCPC,DSTFlag\n01/02/2030,01:00,RRS,1.25,N\n")
+    assert price["dam_as_prices"].to_pylist()[0] == {"delivery_date": "01/02/2030", "hour_ending": "01:00", "ancillary_type": "RRS", "mcpc": 1.25, "dst_flag": "N"}
+    sold = ancillary_services.parse_member(member, b"DeliveryDate,HourEnding,ASType,Quantity,RepeatedHourFlag\n01/02/2030,01:00,RRSPF,1200.5,N\n")
+    assert sold["dam_as_sold"].to_pylist()[0]["as_type"] == "RRSPF"
+
+
 def test_price_files_are_told_apart_by_their_header():
     from ercot_mis.raw import dam_prices
     from ercot_mis.raw.columns import ParseError
