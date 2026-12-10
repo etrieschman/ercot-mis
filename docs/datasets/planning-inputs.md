@@ -3,10 +3,16 @@
 Datasets beyond the network models that describe what was known, offered and outaged
 around an auction or a DAM run. The Public API's product catalogue
 (`GET /api/public-reports`) lists every public product with its EMIL id, report type,
-posting frequency and archive depth. The products below are in `archive/products.py` with
+posting frequency and archive depth. The products below are in `archive/products.py`. One
+marked fetched is archived as ERCOT sends it and has no parser yet; the rest have
 `is_fetched=False`: listed, so the catalog records what ERCOT offers, and not downloaded.
 Fetching one means setting `is_fetched=True`, which the daily pull picks up on its next
-run, and writing its parser (`PARSERS` in `raw/build.py`) and its note.
+run; reading it means writing its parser (`PARSERS` in `raw/build.py`) and its note.
+
+The Public API keeps every posting of a product for years (the catalogue's
+`archiveDuration`), so a public product can be fetched later, vintage by vintage. An EWS
+product is kept for its display window only, so the EWS products here are the ones that
+cannot wait.
 
 ## What the Public API has
 
@@ -17,17 +23,28 @@ run, and writing its parser (`PARSERS` in `raw/build.py`) and its note.
 | Offers, bids and awards, 60 days later | NP3-966-ER 60-Day DAM Disclosure (fetched; dam-disclosure.md); NP3-965-ER 60-Day SCED Disclosure |
 | The same, aggregated, two days later | NP3-909-ER 2-Day DAM Bids and Offers; NP3-907-EX 2-Day DAM Energy Curves |
 | PTP obligations cleared in the DAM, by settlement point | NP4-194-CD |
-| Generation outages | NP3-233-CD Hourly Resource Outage Capacity; NP1-346-ER Unplanned Resource Outages; NP3-161-CD planned outage capacity margin |
+| Generation outages | NP1-346-ER Unplanned Resource Outages (fetched); NP3-233-CD Hourly Resource Outage Capacity; NP3-161-CD planned outage capacity margin |
+| Reserves: the demand curves, the planned quantities and what cleared in the DAM | NP4-212-CD DAM and SCED Ancillary Service Demand Curves; NP4-33-CD DAM Ancillary Service Plan; NP4-188-CD DAM Clearing Prices for Capacity; NP4-532-CD DAM Total Ancillary Services Sold (all fetched) |
+| Reserves in real time, one weekly file each | NP6-795-ER clearing prices for capacity, NP6-794-ER capability available for reserves and NP6-792-ER price adders, all by SCED interval (all fetched) |
 | Load | NP6-345-CD Actual System Load by Weather Zone; NP3-565-CD Seven-Day Load Forecast; NP4-159-CD Load Distribution Factors (fetched; dam-prices.md) |
 | Wind and solar | NP4-732-CD and NP4-737-CD, hourly actual and forecast |
 | Real-time counterpart of the DAM shadow prices | NP6-86-CD SCED Shadow Prices and Binding Transmission Constraints |
 
 ## What the Public API does not have
 
-- **Transmission outages**: the Outage Scheduler's proposed, approved, accepted and
-  withdrawn reports with submission times. They are MIS reports and need their EWS
-  report type ids from the EMIL. The CRR package's own Outages file is parsed
-  (`raw.crr_outages`) and carries planned and actual dates per outage.
+- **Transmission outages**: NP3-157-CD, the Consolidated Transmission Outage Report, is
+  the Outage Scheduler's proposed, approved, accepted, rejected and withdrawn outages in
+  one file, each with its planned and actual dates, its status and the time it was
+  submitted. ERCOT reposts the whole report every hour and keeps a posting for days, so
+  it is a `daily_snapshot` product: the fetch keeps each day's first posting. A snapshot
+  says what the schedule held on its day; the submission times say what was known
+  earlier, for the outages still listed. The CRR package's own Outages file is parsed
+  (`raw.crr_outages`) and is the list ERCOT put into that model. NP3-154-CD (high impact
+  outages submitted late) and NP3-158-ER (the scheduler's daily comments) are not listed.
+- **ERCOT's real-time shift factors**: NP6-607-CD, by settlement point, for the hours a
+  SCED constraint binds (fetched); SYS-608-CD, by resource (listed).
+- **CSV and XML.** ERCOT posts some EWS reports twice, as CSV and as XML. Where a listing
+  has both, the fetch leaves the XML copies (`fetch.wanted`).
 - **CRR auction results**: awards, bids and offers, binding constraints and clearing
   prices. They come over EWS (NP7-803-M, NP7-802-M; crr-auction-results.md).
 - **Network models before the first pull.** EWS keeps only the display window, and the
@@ -35,6 +52,5 @@ run, and writing its parser (`PARSERS` in `raw/build.py`) and its note.
 
 ## Open questions
 
-- The EWS report type ids and classifications of the transmission outage reports.
 - Whether the two-day reports add anything once the 60-day disclosure for the same day
   is in.

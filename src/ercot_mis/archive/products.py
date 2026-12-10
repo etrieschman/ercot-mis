@@ -2,7 +2,8 @@
 
 A product is named by its EMIL id. ``source`` says which API serves it (EWS or the Public API),
 ``is_fetched`` whether ``fetch`` downloads its documents or only lists them, ``report_type_id`` the
-EWS handle, and ``display_days`` how long EWS keeps a document. Adding a dataset starts here.
+EWS handle, and ``display_days`` how long EWS keeps a document. ``daily_snapshot`` marks a report whose
+every posting is the whole report, so ``fetch`` keeps one a day. Adding a dataset starts here.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ class Product:
     is_fetched: bool
     report_type_id: int | None = None
     display_days: int | None = None
+    daily_snapshot: bool = False
 
 
 PRODUCTS: dict[str, Product] = {
@@ -47,7 +49,11 @@ PRODUCTS: dict[str, Product] = {
         # GTC limits and definitions are posted to the MIS Secure Area (Protocols 3.10.7.6); the DAM package carries neither.
         Product("NP3-766-M", "Generic Transmission Limits", "ECEII", "ews", True, 11424, 31),
         Product("NP3-770-M", "Generic Transmission Constraints Methodology", "ECEII", "ews", True, 11425),
+        # The Outage Scheduler's proposed, approved, accepted, rejected and withdrawn transmission outages, reposted whole every hour.
+        Product("NP3-157-CD", "Consolidated Transmission Outage Report", "ECEII", "ews", True, 13446, 3, daily_snapshot=True),
         Product("NP6-6-CD", "NSA Active Constraints", "ECEII", "ews", False, 12305),
+        # ERCOT's own real-time shift factors, EWS only: archived for the hours a SCED constraint binds, no parser yet.
+        Product("NP6-607-CD", "SCED Settlement Point Shift Factors", "Secure", "ews", True, 16013, 31),
         Product("SYS-608-CD", "SCED Resource Shift Factors", "Secure", "ews", False, 12354, 31),
         Product("NP3-966-ER", "60-Day DAM Disclosure Reports", "Public", "public_api", True, 13051),
         Product("NP4-183-CD", "DAM Hourly LMPs", "Public", "public_api", True, 12328),
@@ -64,13 +70,25 @@ PRODUCTS: dict[str, Product] = {
         Product("NP3-909-ER", "2-Day DAM Bids and Offers Reports", "Public", "public_api", False, 13055),
         Product("NP3-907-EX", "2-Day DAM Energy Curves", "Public", "public_api", False, 25813),
         Product("NP3-233-CD", "Hourly Resource Outage Capacity", "Public", "public_api", False, 13103),
-        Product("NP1-346-ER", "Unplanned Resource Outages Report", "Public", "public_api", False, 22912),
+        Product("NP1-346-ER", "Unplanned Resource Outages Report", "Public", "public_api", True, 22912),
         Product("NP3-161-CD", "Available Resource Planned Outage Capacity Margin_7 Day Plus", "Public", "public_api", False, 22470),
         Product("NP6-345-CD", "Actual System Load by Weather Zone", "Public", "public_api", False, 13101),
         Product("NP3-565-CD", "Seven-Day Load Forecast by Model and Weather Zone", "Public", "public_api", False, 14837),
         Product("NP4-732-CD", "Wind Power Production - Hourly Averaged Actual and Forecasted Values", "Public", "public_api", False, 13028),
         Product("NP4-737-CD", "Solar Power Production - Hourly Averaged Actual and Forecasted Values", "Public", "public_api", False, 13483),
         Product("NP6-86-CD", "SCED Shadow Prices and Binding Transmission Constraints", "Public", "public_api", False, 12302),
+        # Reserves: ERCOT's demand curves, the quantities it plans and what cleared against them; archived, no parser yet.
+        Product("NP4-212-CD", "DAM and SCED Ancillary Service Demand Curves", "Public", "public_api", True, 24893),
+        Product("NP4-33-CD", "DAM Ancillary Service Plan", "Public", "public_api", True, 12316),
+        Product("NP4-188-CD", "DAM Clearing Prices for Capacity", "Public", "public_api", True, 12329),
+        Product("NP4-532-CD", "DAM Total Ancillary Services Sold", "Public", "public_api", True, 24888),
+        Product("NP6-795-ER", "Historical RTM Clearing Prices for Capacity by SCED Interval", "Public", "public_api", True, 25569),
+        Product(
+            "NP6-794-ER",
+            "Historical Total Capability of Resources Available to Provide Ancillary Services by SCED Interval",
+            "Public", "public_api", True, 25568,
+        ),
+        Product("NP6-792-ER", "Historical Real-Time Price Adders by SCED Interval", "Public", "public_api", True, 13231),
     )
 }
 

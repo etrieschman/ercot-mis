@@ -60,9 +60,8 @@ class Catalog:
         self.dam = dam
 
     def documents(self, emil_id):
-        if emil_id != "NP4-500-SG" or self.dam is None:
-            return pl.DataFrame(schema=_DOCS_SCHEMA)
-        return pl.DataFrame(self.dam, schema=_DOCS_SCHEMA)
+        listed = pl.DataFrame(self.dam if emil_id == "NP4-500-SG" and self.dam is not None else None, schema=_DOCS_SCHEMA)
+        return listed.with_columns(file_name=pl.lit("model.zip"), operating_date=pl.lit(None, pl.String))
 
 
 class RiskSession:

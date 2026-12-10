@@ -65,6 +65,20 @@ def list_documents(client, spec: Product, data_dir: Path, since=None, until=None
         return writer.documents(spec.emil_id, [d.doc_id for d in docs if d.doc_id])
 
 
+def wanted(spec: Product, listed: pl.DataFrame) -> pl.DataFrame:
+    """The listed documents a fetch downloads.
+
+    ERCOT posts some reports twice, as CSV and as XML: where a listing has both, the XML copies are left.
+    A daily snapshot keeps each listing day's first posting.
+    """
+    name = pl.col("file_name").str.to_lowercase()
+    if not listed.filter(name.str.ends_with("csv.zip")).is_empty():
+        listed = listed.filter(~name.str.ends_with("xml.zip"))
+    if spec.daily_snapshot:
+        listed = listed.sort("posted_at").unique("operating_date", keep="first", maintain_order=True)
+    return listed
+
+
 def fetch(client, spec: Product, data_dir: Path, since: date | datetime | str | None = None, until: date | datetime | str | None = None, *,
           operating_dates: Iterable[date | str] | None = None, max_gb: float | None = None) -> pl.DataFrame:
     """One row per listed document not yet archived: fetched, or failed with the error; a later call resumes.
@@ -74,19 +88,19 @@ def fetch(client, spec: Product, data_dir: Path, since: date | datetime | str | 
     """
     if not spec.is_fetched:
         raise ValueError(f"{spec.emil_id} is listed, not fetched: list() records its documents. Set is_fetched=True in products.py to download it.")
-    wanted = list_documents(client, spec, data_dir, since, until).filter(~pl.col("is_archived"))
+    missing = wanted(spec, list_documents(client, spec, data_dir, since, until)).filter(~pl.col("is_archived"))
     if operating_dates is not None:
         days = sorted({as_date(d).isoformat() for d in operating_dates})
-        wanted = wanted.filter(pl.col("operating_date").is_in(days))
-    total = int(wanted["size_bytes"].sum())
+        missing = missing.filter(pl.col("operating_date").is_in(days))
+    total = int(missing["size_bytes"].sum())
     if max_gb is not None and total > max_gb * 1e9:
         raise BudgetError(
-            f"{spec.emil_id}: {wanted.height} documents, {total / 1e9:.2f} GB exceeds max_gb={max_gb}. "
+            f"{spec.emil_id}: {missing.height} documents, {total / 1e9:.2f} GB exceeds max_gb={max_gb}. "
             "Narrow the window or raise the budget."
         )
 
     results = []
-    for row in wanted.sort("posted_at").iter_rows(named=True):
+    for row in missing.sort("posted_at").iter_rows(named=True):
         outcome = {k: row[k] for k in ("emil_id", "doc_id", "report_group", "operating_date", "posted_at", "size_bytes")}
         suffix = Path(row["file_name"] or "").suffix or (f".{row['format']}" if row["format"] else "")
         try:

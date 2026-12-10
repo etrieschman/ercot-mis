@@ -108,6 +108,23 @@ def test_operating_dates_select_days(tmp_path, payloads):
     assert sorted(result["doc_id"]) == ["a", "c"]
 
 
+def test_xml_copies_are_left_where_a_listing_has_csv(tmp_path, payloads):
+    docs = [(_doc("a", payloads["a"], name="report_csv.zip"), payloads["a"]), (_doc("b", payloads["b"], name="report_xml.zip"), payloads["b"])]
+    with _mis(tmp_path, FakeSource(docs)) as mis:
+        assert list(mis.fetch("NP6-607-CD")["doc_id"]) == ["a"]
+    with _mis(tmp_path, FakeSource(docs[1:])) as mis:  # a listing with no CSV keeps its XML
+        assert list(mis.fetch("NP6-607-CD")["doc_id"]) == ["b"]
+
+
+def test_a_daily_snapshot_keeps_the_first_posting_of_each_day(tmp_path, payloads):
+    docs = [(_doc("a", payloads["a"], days_ago=2, operating_date="2026-09-13", name="a_csv.zip"), payloads["a"]),
+            (_doc("b", payloads["b"], days_ago=1.9, operating_date="2026-09-13", name="b_csv.zip"), payloads["b"]),
+            (_doc("c", payloads["c"], days_ago=1, operating_date="2026-09-14", name="c_csv.zip"), payloads["c"])]
+    with _mis(tmp_path, FakeSource(docs)) as mis:
+        assert list(mis.fetch("NP3-157-CD")["doc_id"]) == ["a", "c"]
+        assert mis.fetch("NP3-157-CD").is_empty()  # the day's later postings are not the snapshot
+
+
 def test_tracked_products_are_listed_not_fetched(tmp_path):
     with _mis(tmp_path, FakeSource([])) as mis, pytest.raises(ValueError, match="listed, not fetched"):
         mis.fetch("SYS-608-CD")

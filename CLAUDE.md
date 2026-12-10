@@ -68,7 +68,9 @@ belongs to `~/dev/ftr_align`, which reads what this repo writes.
 | PSS/E parser | our own v30 parser (`raw/psse_raw.py`), one tokenizer for both ERCOT dialects, Arrow for types |
 | CRR scope | annual auctions (every sequence and update) and monthly, with each auction's posted results |
 | DAM scope | network models for every day, prices, shadow prices, the system price, the pricing inputs and the 60-day disclosure's awards |
-| shift factors | `SYS-608-CD` is listed, not fetched |
+| shift factors | ERCOT's real-time ones come over EWS only: `NP6-607-CD` (settlement points) is fetched and archived, with no parser yet; `SYS-608-CD` (resources) is listed, not fetched |
+| archive-only products | fetched and kept as sent, with no parser until a use names one: the transmission outage schedule (`NP3-157-CD`, one snapshot a day), the real-time shift factors, ERCOT's ancillary service demand curves with the plan and what cleared, and unplanned resource outages. `docs/datasets/planning-inputs.md` lists them. A public product is fetched only when a use is named, because the Public API keeps every posting for years; an EWS product is fetched as soon as it may be needed |
+| CSV and XML | where an EWS listing posts a report in both, the XML copies are not fetched (`fetch.wanted`) |
 | schedule | a daily launchd job (`scripts/daily_pull.py`), because EWS keeps nothing past a product's display window |
 
 ### Vocabulary
@@ -232,7 +234,7 @@ src/ercot_mis/
     public_api.py   Public API client: ID token, paged archive listing, paced calls
     store.py        content-addressed files, read-only, atomic; zip member hashing
     catalog.py      the DuckDB catalog; posting_order (TOP-11); artifact keys and paths; writing(), ReadOnlyCatalog
-    fetch.py        list_documents (a listing into the catalog), fetch (a document into the store), ingest (a local file)
+    fetch.py        list_documents (a listing into the catalog), wanted (the listed documents a fetch takes), fetch (a document into the store), ingest (a local file)
   raw/              layer 1: one typed table per source file; one parser per dataset note in docs/datasets/
     columns.py      Column specs, Member, read_delimited, read_sheet, flag; ParseError
     psse_raw.py     PSS/E v30 RAW -> psse_* tables, both dialects
