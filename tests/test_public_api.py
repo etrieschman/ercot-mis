@@ -67,6 +67,12 @@ def test_listing_follows_pages_and_sends_both_credentials():
     assert server.tokens == 1
 
 
+def test_the_catalogue_is_ercots_list_of_products():
+    api, server = client([Reply(body={"_embedded": {"products": [{"emilId": "NP4-191-CD", "archiveDuration": 2555}]}})])
+    assert api.catalogue() == [{"emilId": "NP4-191-CD", "archiveDuration": 2555}]
+    assert server.calls[0][0] == public_api.CATALOGUE_URL
+
+
 def test_an_expired_token_is_renewed_once_and_throttling_is_retried():
     api, server = client([Reply(401), Reply(429), page([1])])
     assert len(api.list_documents(PRODUCT)) == 1

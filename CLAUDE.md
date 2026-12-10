@@ -280,6 +280,7 @@ scripts/check.py             runs one check: prices, flows, crr_prices, injectio
 scripts/daily_pull.py        fetch, build, the price, flow and CRR price checks, the at-risk line; launchd template in scripts/launchd/
 scripts/urgent_pull.py       EWS products only; run when the daily pull's notification says data is at risk
 scripts/probe.py             what EWS offers for each product
+scripts/inventory.py         every product: channel, how long ERCOT keeps it, what is fetched and archived, its size
 scripts/validate_parsers.py  parse every archived package and check counts
 scripts/check_confidential.py  the pre-commit guard; plain python3, no session
 tests/                       synthetic tests; test_guard scans every tracked file
@@ -341,14 +342,24 @@ point misses**. In a few hours the median settlement point misses by dollars
 points miss on the same side, and those hours hold most of the large misses. They are of
 two kinds (`residual_histogram`). In one, nearly every point misses by the same amount: the
 points agree with each other and disagree with the published system price. No single
-row's shadow price moves with that amount from hour to hour, and the slack bus is the same
-as on the days before. The exact test is ERCOT's published price at the slack's electrical
-bus (NP4-183-CD) against the system price: equal, and a row's shift factors are wrong
-everywhere but near the slack; unequal, and ERCOT's reference is not the RAW's swing bus in
-that hour. It needs the electrical bus of the slack, and no settlement point sits wholly on
-the slack. In the other kind the misses are spread in both directions, which is shift
-factors wrong at many points. The standard is exact reproduction: a fix comes from a
-practice or an analysis with an exact answer, never from a fit.
+row's shadow price moves with that amount from hour to hour, no row's term is the same at
+every point, and the slack bus is the same as on the days before. On one such day ERCOT
+prices every electrical bus of the slack's substation (NP4-183-CD) at the system price, and
+our term there is zero: the reference and the system price are right. Price differences do
+not depend on the reference, so the model has the price gap between that substation and
+the rest of the grid wrong, and that one error shows at every other point. Which rows carry
+it is not found. In the other kind the misses are spread in both directions, which is shift
+factors wrong at many points. The flow check is further off than the price check on every
+day: a binding row's flow should be ERCOT's, and a tenth of the rows miss by tens of MW.
+
+ERCOT's own real-time shift factors (`NP6-607-CD`: per SCED run, constraint, contingency and
+settlement point) are the exact tool. Where a constraint and contingency bind in the DAM
+hour and in a SCED run of that hour, ours and ERCOT's agree at nearly every point once one
+constant per row is removed (the real-time reference is not the DAM's slack), and the few
+points that do not agree are exact discrepancies to run down. Few rows bind in both
+markets in one hour. The step is a parser and a check that makes this comparison for every
+archived posting. The standard is exact reproduction: a fix comes from a practice or an
+analysis with an exact answer, never from a fit.
 
 The two models rate the same branch differently. `core.diff_branch` records both sides;
 the difference is a result of the comparison, not a choice (RAT-04).

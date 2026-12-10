@@ -23,7 +23,8 @@ from .products import Product
 TOKEN_URL = "https://ercotb2c.b2clogin.com/ercotb2c.onmicrosoft.com/B2C_1_PUBAPI-ROPC-FLOW/oauth2/v2.0/token"
 # The public client id of ERCOT's B2C tenant, from the Public API user guide; not a secret.
 CLIENT_ID = "fec253ea-0d06-4272-a5e6-b478baeecd70"
-ARCHIVE_URL = "https://api.ercot.com/api/public-reports/archive"
+CATALOGUE_URL = "https://api.ercot.com/api/public-reports"
+ARCHIVE_URL = f"{CATALOGUE_URL}/archive"
 
 TOKEN_LIFETIME = timedelta(minutes=55)  # ERCOT's tokens last an hour
 PAGE_SIZE = 1000
@@ -80,6 +81,10 @@ class PublicApiClient:
             pages = int((body.get("_meta") or {}).get("totalPages") or 1)
             page += 1
         return sorted(docs, key=lambda d: (d.posted_at is None, d.posted_at, d.doc_id))
+
+    def catalogue(self) -> list[dict]:
+        """ERCOT's list of public products: each with its ``emilId``, ``name``, ``generationFrequency`` and ``archiveDuration`` (days kept)."""
+        return self._get(CATALOGUE_URL, None).json()["_embedded"]["products"]
 
     def download(self, url: str) -> Iterator[bytes]:
         """The bytes of one archived document, in chunks."""

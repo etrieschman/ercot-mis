@@ -82,7 +82,7 @@ PRODUCTS: dict[str, Product] = {
         Product("NP6-86-CD", "SCED Shadow Prices and Binding Transmission Constraints", "Public", "public_api", False, 12302),
         # Reserves: the quantities ERCOT plans and what cleared in the DAM are fetched (small files, no parser yet). The demand
         # curves and the weekly real-time files are megabytes per document and the Public API keeps them for years, so they
-        # are listed, with a sample of the curves archived by hand.
+        # are listed, with a sample of the curves archived by hand. A weekly workbook holds the year to date, a sheet per month.
         Product("NP4-212-CD", "DAM and SCED Ancillary Service Demand Curves", "Public", "public_api", False, 24893),
         Product("NP4-33-CD", "DAM Ancillary Service Plan", "Public", "public_api", True, 12316),
         Product("NP4-188-CD", "DAM Clearing Prices for Capacity", "Public", "public_api", True, 12329),
@@ -94,6 +94,45 @@ PRODUCTS: dict[str, Product] = {
             "Public", "public_api", False, 25568,
         ),
         Product("NP6-792-ER", "Historical Real-Time Price Adders by SCED Interval", "Public", "public_api", False, 13231),
+        # Load, wind and solar as forecast and as they happened; a forecast posting set against the actual is the forecast error.
+        Product("NP3-560-CD", "Seven-Day Load Forecast by Forecast Zone", "Public", "public_api", False, 12311),
+        Product("NP3-561-CD", "Seven-Day Load Forecast by Weather Zone", "Public", "public_api", False, 12312),
+        Product("NP3-566-CD", "Seven-Day Load Forecast by Model and Study Area", "Public", "public_api", False, 15953),
+        Product("NP3-562-CD", "Intra-Hour Load Forecast by Weather Zone", "Public", "public_api", False, 16553),
+        Product("NP6-235-CD", "System-Wide Demand", "Public", "public_api", False, 12340),
+        Product("NP6-344-CD", "Actual System Load by Study Area", "Public", "public_api", False, 15954),
+        Product("NP6-346-CD", "Actual System Load by Forecast Zone", "Public", "public_api", False, 14836),
+        Product(
+            "NP4-742-CD",
+            "Wind Power Production - Hourly Averaged Actual and Forecasted Values by Geographical Region",
+            "Public", "public_api", False, 14787,
+        ),
+        Product(
+            "NP4-745-CD",
+            "Solar Power Production - Hourly Averaged Actual and Forecasted Values by Geographical Region",
+            "Public", "public_api", False, 21809,
+        ),
+        Product("NP4-442-CD", "Hourly System-wide and Regional Wind Forecasts by Model", "Public", "public_api", False, 19385),
+        Product("NP4-443-CD", "Hourly System-Wide and Regional Solar Forecasts by Model", "Public", "public_api", False, 21811),
+        Product("NP4-751-CD", "Intra-Hour Wind Power Forecast By Geographical Region", "Public", "public_api", False, 16554),
+        Product("NP4-752-CD", "Intra-Hour Solar Power Forecast by Geographical Region", "Public", "public_api", False, 21812),
+        Product("NP4-733-CD", "Wind Power Production - Actual 5-Minute Averaged Values", "Public", "public_api", False, 13071),
+        Product("NP4-738-CD", "Solar Power Production - Actual 5-Minute Averaged Values", "Public", "public_api", False, 13484),
+        # Reserves in real time, per SCED run; the weekly workbooks above carry the same by SCED interval for the year to date.
+        Product("NP6-323-CD", "Real-Time Price Adders by SCED Interval", "Public", "public_api", False, 13221),
+        Product("NP6-328-CD", "Total Capability of Resources Available to Provide Ancillary Service", "Public", "public_api", False, 24887),
+        Product("NP6-332-CD", "Real-Time Clearing Prices for Capacity by SCED Interval", "Public", "public_api", False, 24891),
+        Product("NP6-322-CD", "SCED System Lambda", "Public", "public_api", False, 13114),
+        # Reserves: what was offered and cleared, two days later; the deployment ERCOT assumes when it commits units; demand response.
+        Product("NP3-906-EX", "2-Day SCED Ancillary Service Disclosure", "Public", "public_api", False, 25814),
+        Product("NP3-911-ER", "2-Day DAM Ancillary Services Reports", "Public", "public_api", False, 13057),
+        Product("NP3-910-ER", "2-Day Real Time Gen and Load Data Reports", "Public", "public_api", False, 13056),
+        Product("NP5-520-ER", "Monthly Ancillary Service Deployment Factors", "Public", "public_api", False, 25822),
+        Product("NP5-526-CD", "Projected Ancillary Service Deployments Factors", "Public", "public_api", False, 24886),
+        Product("NP3-108", "Monthly ERCOT Demand Response from Load Resources", "Public", "public_api", False, 13242),
+        # Transmission outages beside the consolidated report: the late high-impact ones and the scheduler's daily comments.
+        Product("NP3-154-CD", "High Impact Outages Submitted 90 Days or Less", "Secure", "ews", False, 14857, 31),
+        Product("NP3-158-ER", "Daily Transmission Outage Comments", "Secure", "ews", False, 13472, 31),
     )
 }
 

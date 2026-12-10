@@ -47,8 +47,9 @@ are cast.
   keep each file's own names (`as_type`, `ancillary_type`).
 - The quantities sold split a product by how it is provided (several sub-types of one
   product), so their product codes are not the plan's.
-- A delivery date appears in several postings of the plan and of the curves. Whether a
-  later posting ever differs from an earlier one for the same date is not measured.
+- A delivery date appears in several postings of the plan and of the curves. In the
+  archived sample of the curves, a date's curves are the same in every posting that
+  carries it, so one posting a day holds every date. The plan is not compared.
 
 ## Validation
 
@@ -62,4 +63,8 @@ tables with anything yet.
 - Whether the points of a curve are a step function or are joined by lines.
 - The real-time side: the weekly workbooks of real-time clearing prices for capacity,
   capability and price adders (NP6-795-ER, NP6-794-ER, NP6-792-ER) are listed, with one
-  workbook of each archived, and not parsed.
+  workbook of each archived, and not parsed. A workbook holds the year to date, a sheet
+  per month and a row per SCED run, so the last workbook of a year is the year. The price
+  adder workbook also carries what ERCOT deployed outside SCED in each interval: load
+  resources, Emergency Response Service, DC tie and block load transfer changes, and the
+  capacity of units committed for reliability.
