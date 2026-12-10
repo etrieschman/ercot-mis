@@ -335,12 +335,14 @@ the DAM cleared, and comparing the two network models.
 5. **The awards lag.** The 60-day disclosure arrives two months after the models, so the
    flow check runs on the newest day with both. Nothing to do but keep capturing.
 
-Before these, one finding of the price check to run down: **the hours with a shared
-offset**. In a few hours every settlement point misses by nearly the same amount
-(`system_price.fitted_median_minus_published` is far from zero), and those hours hold most
-of the large misses. A miss shared by every point means one binding row's shift factors
-are off by a constant, which is a row whose effect at the slack bus is wrong. Start with
-one such hour: drop each binding row in turn and see which one the offset follows.
+Before these, one finding of the price check to run down: **the hours where the median
+point misses**. In a few hours the median settlement point misses by dollars
+(`system_price.fitted_median_minus_published` is far from zero), so more than half the
+points miss on the same side, and those hours hold most of the large misses. It is not one
+binding row off by a constant: on the worst days no row's shadow price moves with the
+offset from hour to hour. Start with one such hour and split its residual by load zone and
+by the row that leads at each point, to see whether the miss covers the system or one side
+of a constraint.
 
 The two models rate the same branch differently. `core.diff_branch` records both sides;
 the difference is a result of the comparison, not a choice (RAT-04).
