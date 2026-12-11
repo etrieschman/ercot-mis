@@ -118,13 +118,16 @@ def test_xml_copies_are_left_where_a_listing_has_csv(tmp_path, payloads):
         assert list(mis.fetch("NP6-607-CD")["doc_id"]) == ["b"]
 
 
-def test_a_daily_snapshot_keeps_the_first_posting_of_each_day(tmp_path, payloads):
-    docs = [(_doc("a", payloads["a"], days_ago=2, operating_date="2026-09-13", name="a_csv.zip"), payloads["a"]),
-            (_doc("b", payloads["b"], days_ago=1.9, operating_date="2026-09-13", name="b_csv.zip"), payloads["b"]),
-            (_doc("c", payloads["c"], days_ago=1, operating_date="2026-09-14", name="c_csv.zip"), payloads["c"])]
+def test_a_snapshot_with_kept_hours_keeps_those_hours_postings_and_is_not_a_windowed_product(tmp_path, payloads):
+    from ercot_mis.daily import windowed_products
+
+    docs = [(_doc("a", payloads["a"], days_ago=KEPT_HOUR, name="a_csv.zip"), payloads["a"]),  # 04:00 Central
+            (_doc("b", payloads["b"], days_ago=KEPT_HOUR - 1 / 24, name="b_csv.zip"), payloads["b"]),  # 05:00 Central
+            (_doc("c", payloads["c"], days_ago=KEPT_HOUR - 4 / 24, name="c_csv.zip"), payloads["c"])]  # 08:00 Central
     with _mis(tmp_path, FakeSource(docs)) as mis:
-        assert list(mis.fetch("NP3-157-CD")["doc_id"]) == ["a", "c"]
-        assert mis.fetch("NP3-157-CD").is_empty()  # the day's later postings are not the snapshot
+        assert sorted(mis.fetch("NP3-157-CD")["doc_id"]) == ["b", "c"]
+        assert mis.fetch("NP3-157-CD").is_empty()
+    assert "NP3-157-CD" not in {spec.emil_id for spec in windowed_products()}  # its window is days: a missed pull is not urgent
 
 
 def test_a_daily_snapshot_without_operating_dates_goes_by_the_central_day_of_posting():

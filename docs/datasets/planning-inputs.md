@@ -44,9 +44,9 @@ fetch keeps, the parser, what is archived, and the size a month of it takes.
   the Outage Scheduler's proposed, approved, accepted, rejected and withdrawn outages in
   one file, each with its planned and actual dates, its status and the time it was
   submitted. ERCOT reposts the whole report every hour and keeps a posting for days, so
-  it is a `daily_snapshot` product: the fetch keeps each day's first posting. A snapshot
-  says what the schedule held on its day; the submission times say what was known
-  earlier, for the outages still listed. The CRR package's own Outages file is parsed
+  the fetch keeps a few postings a day (`kept_hours`). It is parsed and has its own note
+  (transmission-outages.md). A posting says what the schedule held at its hour; the
+  submission times say what was known earlier, for the outages still listed. The CRR package's own Outages file is parsed
   (`raw.crr_outages`) and is the list ERCOT put into that model. NP3-154-CD (high impact
   outages submitted late) and NP3-158-ER (the scheduler's daily comments) are listed.
 - **ERCOT's real-time shift factors**: NP6-607-CD, by settlement point, posted every hour.

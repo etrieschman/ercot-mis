@@ -3,8 +3,9 @@
 A product is named by its EMIL id. ``source`` says which API serves it (EWS or the Public API),
 ``is_fetched`` whether ``fetch`` downloads its documents or only lists them, ``report_type_id`` the
 EWS handle, and ``display_days`` how long EWS keeps a document. ``daily_snapshot`` marks a report whose
-every posting is the whole report, so ``fetch`` keeps one a day. ``kept_hours`` are the hours of the Central
-day whose postings ``fetch`` keeps, for an hourly report sampled to save space; empty keeps every hour. Adding a dataset starts here.
+every posting is the whole report, so ``fetch`` keeps one a day, or the postings of its ``kept_hours``.
+``kept_hours`` are the hours of the Central day whose postings ``fetch`` keeps, for an hourly report sampled
+to save space; empty keeps every hour. Adding a dataset starts here.
 """
 
 from __future__ import annotations
@@ -52,7 +53,9 @@ PRODUCTS: dict[str, Product] = {
         Product("NP3-766-M", "Generic Transmission Limits", "ECEII", "ews", True, 11424, 31),
         Product("NP3-770-M", "Generic Transmission Constraints Methodology", "ECEII", "ews", True, 11425),
         # The Outage Scheduler's proposed, approved, accepted, rejected and withdrawn transmission outages, reposted whole every hour.
-        Product("NP3-157-CD", "Consolidated Transmission Outage Report", "ECEII", "ews", True, 13446, 3, daily_snapshot=True),
+        # Kept: the posting before the DAM models are posted, which the models follow, and the two mid-morning postings
+        # between which the DAM's own network stops taking changes, as far as checks/outage_schedule.py has measured.
+        Product("NP3-157-CD", "Consolidated Transmission Outage Report", "ECEII", "ews", True, 13446, 3, daily_snapshot=True, kept_hours=(5, 8, 9)),
         Product("NP6-6-CD", "NSA Active Constraints", "ECEII", "ews", False, 12305),
         # ERCOT's own real-time shift factors, EWS only, posted every hour; no parser yet. Two postings a day are kept,
         # one before dawn and one in the late afternoon: enough to hold our shift factors against ERCOT's at low and high load.

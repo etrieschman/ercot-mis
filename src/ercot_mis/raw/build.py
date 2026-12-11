@@ -25,7 +25,7 @@ from polars.exceptions import PanicException
 from ..archive.catalog import NONE, Written, artifact_key, artifact_path, none_artifact
 from ..archive.products import Product, get_product
 from . import (ancillary_services, columns, crr_auction_results, crr_network_model, dam_disclosure, dam_network_model, dam_prices,
-               generic_transmission_limits, psse_raw, settlement_point_mappings)
+               generic_transmission_limits, psse_raw, settlement_point_mappings, transmission_outages)
 
 LAYER = "raw"
 COMPRESSION = "zstd"
@@ -33,7 +33,8 @@ COMPRESSION = "zstd"
 PARSERS = {"NP7-801-M": crr_network_model, "NP7-800-M": crr_network_model, "NP7-803-M": crr_auction_results, "NP7-802-M": crr_auction_results, "NP4-500-SG": dam_network_model, "NP3-766-M": generic_transmission_limits,
            "NP4-191-CD": dam_prices, "NP4-183-CD": dam_prices, "NP4-190-CD": dam_prices, "NP4-523-CD": dam_prices, "NP4-200-CD": dam_prices, "NP4-158-SG": dam_prices,
            "NP4-231-CD": dam_prices, "NP4-159-CD": dam_prices, "NP4-160-SG": settlement_point_mappings, "NP3-220-SG": settlement_point_mappings, "NP3-966-ER": dam_disclosure,
-           "NP4-212-CD": ancillary_services, "NP4-33-CD": ancillary_services, "NP4-188-CD": ancillary_services, "NP4-532-CD": ancillary_services}
+           "NP4-212-CD": ancillary_services, "NP4-33-CD": ancillary_services, "NP4-188-CD": ancillary_services, "NP4-532-CD": ancillary_services,
+           "NP3-157-CD": transmission_outages}
 
 
 def parser_id(emil_id: str) -> str:

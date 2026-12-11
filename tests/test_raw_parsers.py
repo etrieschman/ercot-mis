@@ -134,6 +134,21 @@ def test_ancillary_service_files_are_told_apart_by_their_header():
     assert sold["dam_as_sold"].to_pylist()[0]["as_type"] == "RRSPF"
 
 
+def test_a_transmission_outage_row_keeps_ercots_timestamps_as_text_and_casts_its_numbers():
+    from ercot_mis.raw import transmission_outages
+
+    header = ",".join(c.header for c in transmission_outages.TABLES["transmission_outages"])
+    rows = ('OUT00000001,01/02/2030 08:00:00,01/02/2030 17:00:00,,,,,C,O,Apprv,ORG,Org Long,LN,100_A,SUB_A,SUB_B,Maintenance,138,12/01/2029 09:30:00,PL,GRP-1,123456,2,,,Y,,\n'
+            'OUT00000002,01/03/2030 08:00:00,01/03/2030 17:00:00,,,,,,,Cancl,ORG,"Org, Long",XF,T1,SUB_A,SUB_A,Maintenance,345,12/01/2029 09:30:00,PL,,7,1,"Moved, later",12/15/2029,,,\n')
+    out = transmission_outages.parse_member(transmission_outages.classify_member("outages.csv"), f"{header}\n{rows}".encode())
+    record, cancelled = out["transmission_outages"].to_pylist()
+    assert (record["planned_start_date"], record["actual_start_date"], cancelled["requestor_long_name"], cancelled["reason_for_cancellation"]) == (
+        "01/02/2030 08:00:00", None, "Org, Long", "Moved, later")
+    first_row_quoted = transmission_outages.parse_member(transmission_outages.classify_member("outages.csv"), f"{header}\n{rows.splitlines()[1]}\n".encode())
+    assert first_row_quoted["transmission_outages"].to_pylist()[0]["requestor_long_name"] == "Org, Long"
+    assert (record["voltage_level"], record["teid"], record["restoration_time"], record["hio_flag"], record["g90_flag"]) == (138.0, 123456, 2, "Y", None)
+
+
 def test_price_files_are_told_apart_by_their_header():
     from ercot_mis.raw import dam_prices
     from ercot_mis.raw.columns import ParseError

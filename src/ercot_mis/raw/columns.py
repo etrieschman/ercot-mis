@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import re
 from collections.abc import Sequence
@@ -141,8 +142,9 @@ def read_delimited(
         return pa.table({c.column_name: pa.array([], c.type) for c in columns})
 
     names = [c.column_name for c in columns]
-    sample = rest.partition(b"\n")[0].rstrip(b"\r")
-    extra = max(0, sample.count(delimiter.encode()) + 1 - len(names))
+    sample = rest.partition(b"\n")[0].rstrip(b"\r").decode("utf-8", "replace")
+    fields = next(csv.reader([sample], delimiter=delimiter)) if quoting else sample.split(delimiter)  # a quoted field may hold the delimiter
+    extra = max(0, len(fields) - len(names))
     read_names = names + [f"_extra_{k}" for k in range(extra)]
     try:
         table = pacsv.read_csv(

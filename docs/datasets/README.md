@@ -23,7 +23,8 @@ Counts, rates and the dates of runs live in the scripts that measure them
 | [dam-disclosure.md](dam-disclosure.md) | NP3-966-ER | parsed; tested by `checks/flows.py` |
 | [crr-auction-results.md](crr-auction-results.md) | NP7-803-M (monthly), NP7-802-M (long-term) | parsed; tested by `checks/crr_prices.py` |
 | [ancillary-services.md](ancillary-services.md) | NP4-212-CD, NP4-33-CD, NP4-188-CD, NP4-532-CD | parsed; no check reads them yet |
-| [planning-inputs.md](planning-inputs.md) | transmission and resource outages, real-time shift factors, offers, load, wind and solar | some archived without a parser, the rest listed in `archive/products.py` |
+| [transmission-outages.md](transmission-outages.md) | NP3-157-CD | parsed; tested by `checks/outage_schedule.py` |
+| [planning-inputs.md](planning-inputs.md) | resource outages, real-time shift factors, offers, load, wind and solar | some archived without a parser, the rest listed in `archive/products.py` |
 | not written | NP5-615-SG Standard Contingency List | archived, not parsed |
 
 ## Template

@@ -26,10 +26,10 @@ DAYS_PER_MONTH = 365.25 / 12
 def keeps(spec) -> str:
     if not spec.is_fetched:
         return "nothing: listed only"
-    if spec.daily_snapshot:
-        return "one posting a day"
     if spec.kept_hours:
         return "the postings of hours " + ", ".join(str(h) for h in spec.kept_hours)
+    if spec.daily_snapshot:
+        return "one posting a day"
     return "every posting"
 
 
