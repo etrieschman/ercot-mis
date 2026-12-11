@@ -1,4 +1,4 @@
-"""The daily pull: fetch every product, build the raw and core layers, run the price and flow checks.
+"""The daily pull: fetch every product, build the raw and core layers, run the price, flow, CRR price and outage schedule checks.
 
 EWS keeps a document only for its product's display window, so this runs every day
 (launchd, ``scripts/launchd/``). A failed document or package is retried by the next run.
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import ercot_mis as em
 from ercot_mis import daily
-from ercot_mis.checks import crr_prices, flows, prices
+from ercot_mis.checks import crr_prices, flows, outage_schedule, prices
 
 # The price check runs for this many of the newest days with prices and a model.
 PRICE_CHECK_DAYS = 2
@@ -34,6 +34,9 @@ FLOW_CHECK_DAYS = 1
 
 # The CRR price check runs for this many of the newest auction months with results and a monthly model.
 CRR_PRICE_CHECK_MONTHS = 1
+
+# The outage schedule check runs for this many of the newest days with prices and a model.
+OUTAGE_SCHEDULE_CHECK_DAYS = 1
 
 # No finished run for this long is a missed pull.
 MISSED_AFTER_HOURS = 36
@@ -58,10 +61,12 @@ def alert_urgent(risk: dict) -> None:
 
 
 def run_checks(mis: em.Session) -> int:
-    """Run the price check on the newest days with prices, the flow check on the newest day with awards and the CRR price check on the newest auction month, one log line each; the number of failures."""
+    """Run the price check on the newest days with prices, the flow check on the newest day with awards, the CRR price check on the newest
+    auction month and the outage schedule check on the newest day with prices, one log line each; the number of failures."""
     failed = 0
     for module, available, days in ((prices, prices.days_with_prices(mis), PRICE_CHECK_DAYS), (flows, flows.days_with_flows(mis), FLOW_CHECK_DAYS),
-                                    (crr_prices, crr_prices.months_with_results(mis), CRR_PRICE_CHECK_MONTHS)):
+                                    (crr_prices, crr_prices.months_with_results(mis), CRR_PRICE_CHECK_MONTHS),
+                                    (outage_schedule, prices.days_with_prices(mis), OUTAGE_SCHEDULE_CHECK_DAYS)):
         for day in available[-days:]:
             began = time.monotonic()
             try:

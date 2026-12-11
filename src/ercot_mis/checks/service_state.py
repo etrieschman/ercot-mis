@@ -10,6 +10,7 @@ network: prices are a diagnostic here, never a source of the model.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 
@@ -60,16 +61,16 @@ def put_in(net: Network, donor: Network, branch_id: str) -> Network | None:
     return replace(net, branches=pl.concat([net.branches, pl.DataFrame([row], schema=net.branches.schema)]))
 
 
-def check_hour(session, snapshot_id: str, nets: dict[int, Network]) -> dict | None:
-    """One hour of a day whose hourly networks are ``nets``: the price residual as posted and under each change of one
-    branch's state. None when the hour's prices or system price are not archived."""
-    snap = session.snapshot(snapshot_id)
-    shadow = hour_rows(session, "dam_shadow_prices", snap["interval_start_utc"])
-    prices = hour_rows(session, "dam_settlement_point_prices", snap["interval_start_utc"])
-    lam = hour_rows(session, "dam_system_lambda", snap["interval_start_utc"])
+def residual_on(session, snapshot_id: str, net: Network) -> Callable[[Network, DcSystem], np.ndarray] | None:
+    """One hour's price residual per settlement point (``checks/prices.py``), as a function of the network and base-case
+    solve it is rebuilt on: ``net`` itself, or ``net`` with branch states changed. None when the hour's prices or system
+    price are not archived."""
+    start_utc = session.snapshot(snapshot_id)["interval_start_utc"]
+    shadow = hour_rows(session, "dam_shadow_prices", start_utc)
+    prices = hour_rows(session, "dam_settlement_point_prices", start_utc)
+    lam = hour_rows(session, "dam_system_lambda", start_utc)
     if shadow.is_empty() or prices.is_empty() or lam.is_empty():
         return None
-    net = nets[snap["hour"]]
     W, points_frame = weight_matrix(net)
     observed = prices.select(pl.col("settlement_point").alias("settlement_point_id"), pl.col("settlement_point_price").alias("price"))
 
@@ -78,6 +79,17 @@ def check_hour(session, snapshot_id: str, nets: dict[int, Network]) -> dict | No
         points = observed.join(points_frame.with_columns(pl.Series("term", term)), on="settlement_point_id")
         return points["price"].to_numpy() + points["term"].to_numpy() - float(lam["system_lambda"][0])
 
+    return residual
+
+
+def check_hour(session, snapshot_id: str, nets: dict[int, Network]) -> dict | None:
+    """One hour of a day whose hourly networks are ``nets``: the price residual as posted and under each change of one
+    branch's state. None when the hour's prices or system price are not archived."""
+    snap = session.snapshot(snapshot_id)
+    net = nets[snap["hour"]]
+    residual = residual_on(session, snapshot_id, net)
+    if residual is None:
+        return None
     index = dict(net.branches.select("branch_id", "index").rows())
     changing = changing_branches({hour: set(n.branches["branch_id"]) for hour, n in nets.items()})
     changes = []

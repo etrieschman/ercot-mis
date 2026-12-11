@@ -69,7 +69,7 @@ belongs to `~/dev/ftr_align`, which reads what this repo writes.
 | CRR scope | annual auctions (every sequence and update) and monthly, with each auction's posted results |
 | DAM scope | network models for every day, prices, shadow prices, the system price, the pricing inputs and the 60-day disclosure's awards |
 | shift factors | ERCOT's real-time ones come over EWS only: `NP6-607-CD` (settlement points) is archived, two postings a day (`kept_hours`), with no parser yet; `SYS-608-CD` (resources) is listed, not fetched |
-| archive-only products | fetched and kept as sent, with no parser until a use names one: the transmission outage schedule (`NP3-157-CD`, one snapshot a day), the real-time shift factors, and unplanned resource outages. The ancillary service products have a parser: the plan, what cleared in the DAM, and ERCOT's demand curves (`NP4-212-CD`, one posting a day, because a posting holds two delivery dates and a date's curves are the same in every posting). `docs/datasets/planning-inputs.md` lists them. A public product is fetched only when a use is named, because the Public API keeps every posting for years; an EWS product is fetched as soon as it may be needed |
+| archive-only products | fetched and kept as sent, with no parser until a use names one: the real-time shift factors and unplanned resource outages. The transmission outage report (`NP3-157-CD`) is reposted whole every hour and kept a few postings a day (`kept_hours`): the one the DAM models follow and the mid-morning ones after it; it has a parser (`docs/datasets/transmission-outages.md`). The ancillary service products have a parser: the plan, what cleared in the DAM, and ERCOT's demand curves (`NP4-212-CD`, one posting a day, because a posting holds two delivery dates and a date's curves are the same in every posting). `docs/datasets/planning-inputs.md` lists them. A public product is fetched only when a use is named, because the Public API keeps every posting for years; an EWS product is fetched as soon as it may be needed |
 | CSV and XML | where an EWS listing posts a report in both, the XML copies are not fetched (`fetch.wanted`) |
 | schedule | a daily launchd job (`scripts/daily_pull.py`), because EWS keeps nothing past a product's display window |
 
@@ -246,6 +246,7 @@ src/ercot_mis/
     ancillary_services.py         NP4-212-CD, NP4-33-CD, NP4-188-CD, NP4-532-CD: the reserve demand curves, the plan and what cleared
     settlement_point_mappings.py  NP4-160-SG, NP3-220-SG
     dam_disclosure.py             NP3-966-ER
+    transmission_outages.py       NP3-157-CD -> transmission_outages, one posting of the Outage Scheduler per document
     build.py        parse packages in a process pool, write Parquet with identity columns, register artifacts
   core/             layer 2: tidy keyed tables shared by CRR and DAM
     snapshot.py     snapshot ids and revisions
@@ -270,6 +271,7 @@ src/ercot_mis/
     crr_prices.py   the CRR auction's shadow prices per time-of-use block on the monthly CRR model
     flows.py        the awards through the network against ERCOT's flows
     service_state.py  the price identity with one branch's posted service state changed, for each branch whose state changes within the day
+    outage_schedule.py  a day's posted branch states against each posting of the outage report, and the prices under the later postings
     injections.py   the awards balance per hour
     ldf.py          ERCOT's load distribution factors against the Ld file
     network.py      the DC solve, ties kept and contracted
@@ -277,8 +279,8 @@ src/ercot_mis/
     register.py     a measurement for every register row no other check covers
   viewer/           a single-file network viewer; its output is CEII
 demo/tour.ipynb              the walkthrough of every call; pulls into demo/data/
-scripts/check.py             runs one check: prices, flows, service_state, crr_prices, injections, ldf, network, identity, register
-scripts/daily_pull.py        fetch, build, the price, flow and CRR price checks, the at-risk line; launchd template in scripts/launchd/
+scripts/check.py             runs one check: prices, flows, service_state, outage_schedule, crr_prices, injections, ldf, network, identity, register
+scripts/daily_pull.py        fetch, build, the price, flow, CRR price and outage schedule checks, the at-risk line; launchd template in scripts/launchd/
 scripts/urgent_pull.py       EWS products only; run when the daily pull's notification says data is at risk
 scripts/probe.py             what EWS offers for each product
 scripts/inventory.py         every product: channel, how long ERCOT keeps it, what is fetched and archived, its size
@@ -297,7 +299,7 @@ and every artifact it produced is rebuilt. `numpy` and `scipy` belong to the
 Health comes first. `data/logs/last_run.json` says `ok`, `missed` (its flags say why) or
 `urgent` (EWS data within a week of rolling off; run `scripts/urgent_pull.py`).
 `data/logs/daily_pull.log` ends each run with `failed 0`, the at-risk line, a `price check`
-line, a `flow check` line and a `crr price check` line. The job is scheduled for 07:00, but the Mac is asleep then and
+line, a `flow check` line, a `crr price check` line and an `outage schedule check` line. The job is scheduled for 07:00, but the Mac is asleep then and
 launchd runs it on wake; the start times in the log show when.
 
 The first four items are what stands between the repo and its two aims: reproducing what
@@ -356,11 +358,22 @@ and the residual is rebuilt (`scripts/check.py service_state`, reports under
 and the network the DAM cleared on differ. Nothing is corrected, because a branch's state
 comes from ERCOT's file and prices are a diagnostic, never a source. What is not known:
 
-- Why they differ. An outage may have ended early, moved or been withdrawn between the
-  model's posting and the DAM's run. The transmission outage snapshots (`NP3-157-CD`, one a
-  day) carry each outage's planned times as of each day, so a parser for them and a
-  comparison with the hourly models' states is the exact test, on the days since the
-  snapshots began.
+- Why they differ. `checks/outage_schedule.py` compares a day's posted states with each
+  posting of the transmission outage report (`NP3-157-CD`, TOP-14). The models follow the
+  Outage Scheduler as it stood the night before they are posted: every posting from
+  midnight to the models' posting gives the same states, and those agree with the models
+  best. The scheduler keeps changing through the morning the DAM runs. On the one day
+  where those changes touch prices, the identity closes better with the changes taken
+  through one mid-morning posting, worse again with the next one's, and far worse with the
+  afternoon's.
+  So the DAM's own network takes outage changes after the models are posted, up to some
+  mid-morning hour. That is one day, with misses of cents; none of the days archived so
+  far has a large miss. The step is to run both checks on the next day whose median point
+  misses, and to see whether the branch `service_state` finds is one the scheduler changed
+  that morning; the daily pull runs the outage check on the newest day. If the mid-morning hour holds over more days, the rule is ERCOT's practice
+  and the network can take the later posting's states, as a named source and not a fit.
+  The outage report is kept only since the snapshots began, so the earlier days cannot be
+  tested.
 - The days where one change closes only part of the miss, or none. Two or more branches of
   one outage would do that; the check changes one at a time. A branch out all day in every
   posted model and in service in the clearing would not be found at all.
@@ -393,9 +406,7 @@ Then:
 9. **Smaller leftovers**: count the duplicate rating, match and GTC rows a de-duplication
    resolves (RAT-12); the injections and LDF checks run only by hand.
 10. **Planning-stage inputs** as the user asks. The archive-only products have no parser.
-    The transmission outage snapshots (`NP3-157-CD`) now have a named use: each outage's
-    planned times against the hourly models' service states, for the finding above. The
-    real-time shift factors (`NP6-607-CD`) are ERCOT's own, so a check of ours against them
+    The real-time shift factors (`NP6-607-CD`) are ERCOT's own, so a check of ours against them
     is the direct test of the network, on the real-time model.
 11. **A cross-model network** on one bus set. The rule for a CRR bus that maps to two DAM
     buses is the user's.
@@ -418,7 +429,9 @@ SP-07, MAT-06, MAT-07.
 
 Decisions that are the user's: a daily wake for the Mac; Julia for the PowerFlowData.jl
 cross-check; capturing every DAM day; where the second copy goes; whether to fetch the
-resource shift factors (`SYS-608-CD`), left listed for their size.
+resource shift factors (`SYS-608-CD`), left listed for their size; whether the outage report's
+kept postings stay at the three hours picked or go to every hour of the morning until the
+DAM's hour is pinned.
 
 ## Environment
 

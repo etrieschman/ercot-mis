@@ -5,6 +5,7 @@
     uv run python scripts/check.py flows --all                  # every day with awards and a model
     uv run python scripts/check.py service_state --day 2026-08-20  # the day's worst hour of the price check, each branch's posted state changed
     uv run python scripts/check.py service_state --day 2026-08-20 --hour 15
+    uv run python scripts/check.py outage_schedule --day 2026-12-11  # the day's posted branch states against the outage report's postings
     uv run python scripts/check.py injections                   # every day with awards
     uv run python scripts/check.py ldf --day 2026-09-30 --hour 19
     uv run python scripts/check.py network                      # latest monthly CRR model, latest DAM noon
@@ -22,12 +23,12 @@ import argparse
 from datetime import date
 
 import ercot_mis as em
-from ercot_mis.checks import crr_prices, flows, identity, injections, ldf, network, prices, register, service_state
+from ercot_mis.checks import crr_prices, flows, identity, injections, ldf, network, outage_schedule, prices, register, service_state
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("check", choices=("prices", "flows", "service_state", "injections", "ldf", "network", "register", "identity", "crr_prices"))
+    parser.add_argument("check", choices=("prices", "flows", "service_state", "outage_schedule", "injections", "ldf", "network", "register", "identity", "crr_prices"))
     parser.add_argument("--day", type=date.fromisoformat, help="operating date (default: the newest day the check can run)")
     parser.add_argument("--hour", type=int, help="ldf: hour ending (default 12); service_state: hour ending (default: the hour whose median point misses most)")
     parser.add_argument("--month", type=date.fromisoformat, help="crr_prices: the auction month, as its first day (default: the newest with results and a model)")
@@ -45,6 +46,10 @@ def main() -> None:
             available = prices.days_with_prices(session)
             for day in ([args.day] if args.day else available if args.all else available[-1:]):
                 print(service_state.summary_line(day, service_state.run(session, day, args.hour)), flush=True)
+        elif args.check == "outage_schedule":
+            available = prices.days_with_prices(session)
+            for day in ([args.day] if args.day else available if args.all else available[-1:]):
+                print(outage_schedule.summary_line(day, outage_schedule.run(session, day)), flush=True)
         elif args.check == "crr_prices":
             available = crr_prices.months_with_results(session)
             for month in ([args.month] if args.month else available if args.all else available[-1:]):
