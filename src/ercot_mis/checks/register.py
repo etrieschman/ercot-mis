@@ -166,6 +166,20 @@ def empty_contingencies(session, dam: str, crr: str) -> dict:
 # ---------------------------------------------------------------------- names, orientation, constraints
 
 
+def settlement_point_rows(session, dam: str, crr: str) -> dict:
+    """Core reads a contingency's settlement point rows from ``SpCtg``: the contingency file's own rows against it, by contingency,
+    operation and bus; and how many buses each point named has, because a row removes the whole point."""
+    keys = ["contingency_name", "contingency_operation", "bus_number"]
+    own = (session.raw_rows("dam_contingencies", dam).filter(name_key(pl.col("equipment_type")) == "SETTLEMENTPOINT")
+           .group_by(pl.col("psse_gen_or_load_or_sp_bus_number").alias("bus_number"), *keys[:2]).agg(pl.len().alias("own")))
+    named = session.raw_rows("dam_settlement_point_contingencies", dam).rename({"psse_bus_number": "bus_number", "settlement_point_name": "settlement_point_id"})
+    both = own.join(named.group_by(keys).agg(pl.len().alias("named")), on=keys, how="full", coalesce=True).fill_null(0)
+    n_buses = named.select("settlement_point_id").unique().join(session.core_rows("settlement_point", dam), on="settlement_point_id", how="left")["n_buses"].fill_null(0)
+    return {"contingency_file_rows": int(own["own"].sum()), "spctg_rows": named.height,
+            "keys_with_equal_counts": both.filter(pl.col("own") == pl.col("named")).height, "keys_that_differ": both.filter(pl.col("own") != pl.col("named")).height,
+            "points_named": n_buses.len(), "on_one_bus": int((n_buses == 1).sum()), "on_several_buses": int((n_buses > 1).sum()), "without_bus": int((n_buses == 0).sum())}
+
+
 def crr_line_names(session, dam: str, crr: str) -> dict:
     """CRR line names read from RAW ``i`` to ``j``: the from node's name comes first in the name."""
     nodes = session.core_rows("node", crr).select("node_number", name_key(pl.col("raw_name")).alias("n"))
@@ -290,6 +304,7 @@ MEASURES = {
     "NAM-03": gtc_signs,
     "NAM-04": gtl_postings,
     "NAM-06": contingency_matching,
+    "NAM-07": settlement_point_rows,
     "NAM-10": dam_branch_names,
     "NAM-11": crr_transformer_names,
     "RAT-02": reactances,

@@ -2,7 +2,8 @@
 
 `session.network(snapshot_id, options)` assembles a `Network` from the core tables of one
 CRR month or DAM hour: buses with a dense index, branches with reactance, tap ratio and
-two limits, contingencies as sets of branch indexes, GTCs as factor-weighted member sets,
+two limits, contingencies as sets of branch indexes with the settlement points ERCOT's
+rows name under each, GTCs as factor-weighted member sets,
 settlement point weights over the buses, and a list of everything it left out and why.
 Core stores facts; this layer applies ERCOT's practice. The two judgment calls a check
 varies are its options. A network is assembled on every call.
@@ -27,6 +28,8 @@ limits from `base_limit_mw` and `contingency_limit_mw`, and their contingency ke
 - `contingencies`: `contingency_id`, `branch_ids`, `branch_indexes`, `n_outages`,
   `n_dropped`, `n_unresolved`, `n_other_rows`, `has_split_bus`, `split_branch_indexes`,
   `split_ends`, `n_split_unapplied`, `is_empty`.
+- `contingency_settlement_points`: `contingency_id`, `settlement_point_id`, `operation`
+  (`outage` or `split_bus`). The contingencies dropped as empty are included.
 - `gtcs` and `gtc_members`: `gtc_id`, `source`, `limit_mw`, `n_members`, `n_unresolved`,
   `crr_gtc_id`; and per member `branch_id`, `branch_index`, `factor` signed in the
   branch's RAW orientation.
@@ -68,6 +71,13 @@ source and the check that measures it.
   operations, which move one end of a branch to a new bus section. Branch outages are
   applied; split-bus moves travel with the contingency (`split_branch_indexes`,
   `split_ends`) for the solver to apply (NAM-09).
+- **A settlement point an outage row names is removed under that contingency** (NAM-07).
+  The rows are ERCOT's and travel in `contingency_settlement_points`; the weights in
+  `settlement_point_buses` are the base case's and do not change. The reader applies the
+  row: the point has no shift factor on a constraint binding under that contingency, and
+  its injection is left out of that contingency's flows. Removing the contingency's
+  branches does not find these points; most stay connected. Split-bus rows on settlement
+  points are listed and not applied (NAM-09).
 - **Empty contingencies are dropped and listed** (RAT-10). A contingency is empty when it
   removes no branch of the network and moves no bus section: its equipment is out of
   service in that snapshot, it is a breaker contraction folded into a bus, or the RAW does

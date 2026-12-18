@@ -52,9 +52,13 @@ parsed.
   slack is the RAW's type 3 bus, and that a blank or "De-energized" settlement point
   status means de-energized.
 - **Contingency files differ by hour**: a few names come and go across a day.
-- `SpCtg` lists, for all hours, the single-bus settlement points each contingency
-  disconnects. `checks/prices.py` compares it with the points our solve leaves without a
-  connected bus (NAM-07).
+- `SpCtg` lists, for all hours, the settlement points each contingency acts on, with the
+  operation (outage or split bus). It repeats the settlement point rows of the hourly
+  `Ctg` files and adds the point's name, so core reads those rows from it
+  (`core.contingency_outage.settlement_point_id`). An outage row removes the point under
+  that contingency (NAM-07). Every point named sits on one bus; most stay connected in
+  our network when the contingency's branches are removed, so the branch rows alone do
+  not find them.
 - The load CSV header ends with a trailing comma its rows lack.
 - **`Sp` gives a logical resource node (a combined-cycle train) neither a bus nor a
   combined-cycle settlement point**, although the column exists. The `Gn` file

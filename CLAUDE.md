@@ -41,6 +41,10 @@ belongs to `~/dev/ftr_align`, which reads what this repo writes.
 - **The checks are reports.** They compare counts and differences and have no pass or
   fail threshold. No statistics in the code: no fits, no regressions, no correlations.
 - **Models are tested against what cleared**, never re-cleared.
+- **The DAM network uses only what was posted before the DAM.** Its inputs are the model
+  package, the GTL workbook and the CRR month, all posted before the bid deadline. The
+  DAM's results (binding constraints, shadow prices, prices, awards) are what the checks
+  test against; they never go into the network.
 - **Numbers do not go in markdown.** Measurements live in the scripts that make them and
   the reports under `data/reports/`. Product ids, protocol sections and column names are
   words.
@@ -116,7 +120,8 @@ booleans and `_code` for categoricals. Hourly facts carry `interval_start_utc` a
   - `branch` and `branch_rating`: a stable `branch_id`, bus keys at both ends, tie,
     service, monitored and secured flags; the RAW rates and the CRR CSV ratings side by side.
   - `contingency` and `contingency_outage`: each model's rows resolved to branch and bus
-    keys, with `is_resolved`; a split-bus row names the end that moves (`split_end`).
+    keys, with `is_resolved`; a split-bus row names the end that moves (`split_end`); a DAM
+    settlement point row names the point (`settlement_point_id`, read from `SpCtg`).
   - `gtc` and `gtc_member`: CRR constraints with members from the CRR CSV; DAM hourly
     limits from the GTL workbook with `crr_gtc_id` from the manual crosswalk
     (`data/overrides/gtc_names.csv`) and no members.
@@ -299,8 +304,50 @@ and every artifact it produced is rebuilt. `numpy` and `scipy` belong to the
 Health comes first. `data/logs/last_run.json` says `ok`, `missed` (its flags say why) or
 `urgent` (EWS data within a week of rolling off; run `scripts/urgent_pull.py`).
 `data/logs/daily_pull.log` ends each run with `failed 0`, the at-risk line, a `price check`
-line, a `flow check` line, a `crr price check` line and an `outage schedule check` line. The job is scheduled for 07:00, but the Mac is asleep then and
-launchd runs it on wake; the start times in the log show when.
+line, a `flow check` line, a `crr price check` line and an `outage schedule check` line.
+The job is scheduled for 07:00, but the Mac is asleep then and launchd runs it on wake;
+the start times in the log show when.
+
+### Next step
+
+**The hours where nearly every settlement point misses together.** This is the priority
+for the whole repo. Pick up here.
+
+- **What it is.** The price check rebuilds ERCOT's price at every settlement point of an
+  hour. In some hours the median point is off
+  (`system_price.fitted_median_minus_published` in the hour's price report is not near
+  zero), so nearly every point misses on the same side. These hours are a small share of
+  all hours and hold most of the points that miss and most of the large misses
+  (`points_by_largest_row` in the same reports). They occur in every month archived.
+- **What is known.** On some days the miss closes to cents when one branch that the
+  posted hourly model has out is put in service (`checks/service_state.py`). On other
+  days no single branch change closes any of it. The detail is below, under "the hours
+  where the median point misses".
+- **What to do, in this order.**
+  1. Run `scripts/check.py service_state --day <day>` on every day with such an hour and
+     no report yet under `data/reports/service_state/`.
+  2. Extend the check to change together the branches whose posted state changes in the
+     same hours of the day, because one outage takes several branches. Rerun the days
+     where one branch closes nothing.
+  3. On the next new day with such an hour, run `service_state` and `outage_schedule`,
+     and see whether the branch or group found is one the Outage Scheduler changed, and in
+     which posting. The outage report is kept only since the snapshots began, so only new
+     days can show this.
+  4. If one posting hour holds over several days, the network takes the branch states
+     from that posting: ERCOT's practice, a named source, and a posting made before the
+     DAM.
+- **What is not a fix.** Taking a branch's state from the prices. Prices are the test.
+
+After it, in this order:
+
+- **A cutoff by posting time.** Where the code takes the latest posting (TOP-11, NAM-04)
+  nothing stops a posting made after the DAM from being used. No such posting is in the
+  archive; the rule on inputs needs the cutoff in code.
+- **The misses in the other hours.** Most sit at points moved most by a row under an
+  ordinary contingency, with every row applied, and a few days hold half of them.
+- The numbered items below.
+
+### The list
 
 The first four items are what stands between the repo and its two aims: reproducing what
 the DAM cleared, and comparing the two network models.
@@ -313,12 +360,19 @@ the DAM cleared, and comparing the two network models.
    hundreds of MW on those rows; they are a small share of all misses, because few points
    are led by one (`points_by_largest_row` in each hour's report). Reading the PDFs is the
    user's call.
-2. **What a contingency disconnects** (NAM-07, PRC-03). When a contingency cuts buses off
-   from the grid, the network zeroes their settlement point weights and renormalizes the
-   rest. ERCOT publishes which settlement points each contingency disconnects (the DAM
-   `SpCtg` file) for few of the binding contingencies, and where it does, our list rarely
-   agrees. The flow check misses most on rows applied under such a contingency. Find
-   ERCOT's rule for a disconnected settlement point first, then measure against it.
+2. **What a contingency disconnects** (NAM-07, PRC-03). ERCOT's contingency rows name the
+   settlement points each contingency removes (the `Ctg` file, and `SpCtg` with names), and
+   the price and flow checks apply the outage rows: a named point takes no term from a
+   constraint binding under that contingency. Most named points stay connected in our
+   network, so removing the contingency's branches did not find them. Each price report
+   carries the residual at the named points with the row applied and without. What is left:
+   a. The points our solve cuts off that no row names (`only_ours` in
+      `cut_off_under_binding_contingencies`). On the day studied, each sits on a bus where a
+      row names another point. They miss far more often than other points.
+   b. Named points that our solve cuts off as well and that still miss, in a few hours of
+      a few days: the row changes nothing there, so the cause is elsewhere.
+   c. Split-bus rows on settlement points, and the load and generator rows, are counted
+      and not applied (NAM-09).
 3. **Matching** (MAT-01 to MAT-07). The CRR branches without a DAM match are mostly ties
    and out-of-service branches, which have no DAM counterpart. The ones that matter are
    the in-service, monitored CRR branches and the secured DAM branches with no match, and
@@ -339,7 +393,7 @@ the DAM cleared, and comparing the two network models.
 5. **The awards lag.** The 60-day disclosure arrives two months after the models, so the
    flow check runs on the newest day with both. Nothing to do but keep capturing.
 
-Before these, one finding of the price check: **the hours where the median point misses**.
+The detail behind the next step: **the hours where the median point misses**.
 In a few hours the median settlement point misses by dollars
 (`system_price.fitted_median_minus_published` is far from zero), so more than half the
 points miss on the same side, and those hours hold most of the large misses.

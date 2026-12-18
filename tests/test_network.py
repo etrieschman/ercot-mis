@@ -42,12 +42,13 @@ def _core():
     })
     contingency = pl.DataFrame({"contingency_id": ["C1", "C2", "C3", "C4", "C5"], "has_split_bus": [False] * 4 + [True]})
     outage = pl.DataFrame({
-        "contingency_id": ["C1", "C1", "C2", "C3", "C4", "C4", "C5", "C5"],
-        "element_kind": ["line", "line", "line", "line", "line", "load", "branch", "load"],
-        "operation": ["outage"] * 6 + ["split_bus", "split_bus"],
-        "branch_id": ["L1", "T", "ZZZ", "X", "L3", None, "L2", None],
-        "is_resolved": [True, True, False, True, True, True, True, True],
-        "split_end": [None] * 6 + ["from", None],
+        "contingency_id": ["C1", "C1", "C2", "C3", "C4", "C4", "C5", "C5", "C2", "C4"],
+        "element_kind": ["line", "line", "line", "line", "line", "load", "branch", "load", "settlement_point", "settlement_point"],
+        "operation": ["outage"] * 6 + ["split_bus", "split_bus", "outage", "outage"],
+        "branch_id": ["L1", "T", "ZZZ", "X", "L3", None, "L2", None, None, None],
+        "is_resolved": [True, True, False, True, True, True, True, True, True, True],
+        "split_end": [None] * 6 + ["from", None, None, None],
+        "settlement_point_id": [None] * 8 + ["RN_1", "RN_1"],
     })
     gtc = pl.DataFrame({"gtc_id": ["G1"], "source": ["crr_csv"], "limit_mw": [500.0], "crr_gtc_id": ["G1"]})
     member = pl.DataFrame({"gtc_id": ["G1", "G1", "G1"], "branch_id": ["L1", "L3", "X"], "factor": [1.0, 0.5, 1.0],
@@ -121,7 +122,9 @@ def test_contingencies_become_index_sets_and_empty_ones_are_dropped_with_reasons
     assert by["C1"]["split_branch_indexes"] == [] and by["C1"]["n_split_unapplied"] == 0
     assert by["C1"]["branch_ids"] == ["L1"] and by["C1"]["n_dropped"] == 1  # the tie outage is a no-op after contraction
     assert by["C1"]["branch_indexes"] == [0]
-    assert by["C4"]["branch_ids"] == ["L3"] and by["C4"]["n_other_rows"] == 1
+    assert by["C4"]["branch_ids"] == ["L3"] and by["C4"]["n_other_rows"] == 2
+    # the settlement points ERCOT's rows name travel with the contingency, a dropped one's too (NAM-07)
+    assert net.contingency_settlement_points.rows() == [("C2", "RN_1", "outage"), ("C4", "RN_1", "outage")]
     dropped = {r["contingency_id"]: r for r in net.dropped_contingencies.to_dicts()}
     assert dropped["C2"]["reason"] == "empty" and dropped["C2"]["n_unresolved"] == 1
     assert dropped["C3"]["reason"] == "empty" and dropped["C3"]["n_dropped"] == 1  # X is out of service

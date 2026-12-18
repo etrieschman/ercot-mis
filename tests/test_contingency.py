@@ -25,6 +25,7 @@ def test_dam_contingencies_resolve_branches_by_key_and_equipment_by_bus():
     buses = pl.DataFrame({"bus_number": [1, 2, 3], "bus_key": ["a", "c", "b"]})
     raw = pl.DataFrame({
         "contingency_name": ["D1", "D1", "D2", "D3", "D4", "D5", "D5"],
+        # the contingency file's own settlement point row is left for the SpCtg file's, which names the point (NAM-07)
         "equipment_type": ["Branch", "Generator", "Load", "SettlementPoint", "Branch", "Branch", "Branch"],
         "contingency_operation": ["Outage", "Outage", "Outage", "Split Bus", "Outage", "Split Bus", "Split Bus"],
         "psse_from_bus_number": [3, None, None, None, 9, 3, 2], "psse_to_bus_number": [1, None, None, None, 9, 2, 3],
@@ -35,15 +36,21 @@ def test_dam_contingencies_resolve_branches_by_key_and_equipment_by_bus():
         "split_bus_psse_bus_number": [None, None, None, "99", None, "3", "new section"],
         "split_bus_psse_to_bus_number": [None, None, None, None, None, "new section", "3"],
     })
-    ctg, out = contingency.dam_contingencies(branches, buses, raw)
+    named = pl.DataFrame({"contingency_name": ["D3", "D1"], "contingency_operation": ["Split Bus", "Outage"], "psse_bus_number": [99, 2],
+                          "station_name_psse_bus_name": ["ZULU", "ALPHA"], "settlement_point_name": ["RN_Z", "RN_A"]})
+    ctg, out = contingency.dam_contingencies(branches, buses, raw, named)
     by = {r["contingency_id"]: r for r in ctg.to_dicts()}
-    assert by["D1"] == {"contingency_id": "D1", "n_outages": 2, "n_unresolved": 0, "has_split_bus": False}
+    assert by["D1"] == {"contingency_id": "D1", "n_outages": 3, "n_unresolved": 0, "has_split_bus": False}
     assert by["D3"]["has_split_bus"] and by["D3"]["n_unresolved"] == 1  # bus 99 is not in the model
     assert by["D4"]["n_unresolved"] == 1
     rows = {(r["contingency_id"], r["element_kind"]): r for r in out.to_dicts()}
     assert rows[("D1", "branch")]["branch_id"] == "L1"  # reversed orientation still resolves
     assert rows[("D1", "generator")]["bus_key"] == "c" and rows[("D1", "generator")]["psse_id"] == "G1"
     assert rows[("D3", "settlement_point")]["operation"] == "split_bus" and rows[("D3", "settlement_point")]["split_end"] is None
+    assert out.filter(pl.col("element_kind") == "settlement_point").height == 2  # one per SpCtg row
+    removed = rows[("D1", "settlement_point")]
+    assert (removed["settlement_point_id"], removed["bus_key"], removed["operation"], removed["is_resolved"]) == ("RN_A", "c", "outage", True)
+    assert rows[("D3", "settlement_point")]["settlement_point_id"] == "RN_Z" and rows[("D1", "generator")]["settlement_point_id"] is None
     splits = out.filter(pl.col("contingency_id") == "D5").sort("branch_id")
     # Both rows move node 2, which is L2's "from" end in the RAW; the first row names L2 backwards (NAM-09).
     assert splits["branch_id"].to_list() == ["L2", "L2"] and splits["split_end"].to_list() == ["from", "from"]

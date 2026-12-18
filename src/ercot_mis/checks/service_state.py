@@ -75,7 +75,7 @@ def residual_on(session, snapshot_id: str, net: Network) -> Callable[[Network, D
     observed = prices.select(pl.col("settlement_point").alias("settlement_point_id"), pl.col("settlement_point_price").alias("price"))
 
     def residual(network: Network, system: DcSystem) -> np.ndarray:
-        term = congestion(resolve_dam(session, snapshot_id, network, system, shadow), network, W, points_frame, {}).per_constraint
+        term = congestion(resolve_dam(session, snapshot_id, network, system, shadow), network, W, points_frame).per_constraint
         points = observed.join(points_frame.with_columns(pl.Series("term", term)), on="settlement_point_id")
         return points["price"].to_numpy() + points["term"].to_numpy() - float(lam["system_lambda"][0])
 

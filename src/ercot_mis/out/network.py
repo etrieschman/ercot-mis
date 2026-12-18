@@ -2,8 +2,9 @@
 
 A :class:`Network` is what ``ftr_align`` builds its incidence matrix and constraint rows
 from: buses with a dense index, branches with reactance, tap ratio and the two limits
-(base case and post-contingency), contingencies as sets of branch indexes, GTCs as
-factor-weighted member sets, and settlement point weights over the buses. Core stores
+(base case and post-contingency), contingencies as sets of branch indexes with the
+settlement points ERCOT's rows name under each, GTCs as factor-weighted member sets, and
+settlement point weights over the buses. Core stores
 facts; this module assembles them in six steps, every rule ERCOT's practice (named in
 docs/assumptions.md) except the two in :class:`Options`.
 
@@ -66,6 +67,7 @@ class Network:
     buses: pl.DataFrame  # index, bus_id, bus_key, raw_name, substation, kv, n_nodes, node_number, bus_number, is_slack
     branches: pl.DataFrame  # index, branch_id, kind, from_bus_id, to_bus_id, from_index, to_index, x_pu, tap_ratio, base_limit_mw, contingency_limit_mw, is_limited, is_monitored, is_secured
     contingencies: pl.DataFrame  # contingency_id, branch_ids, branch_indexes, n_outages, n_dropped, n_unresolved, n_other_rows, has_split_bus, split_branch_indexes, split_ends, n_split_unapplied, is_empty
+    contingency_settlement_points: pl.DataFrame  # contingency_id, settlement_point_id, operation: the points ERCOT's rows name under a contingency, dropped ones included (NAM-07)
     gtcs: pl.DataFrame  # gtc_id, source, limit_mw, n_members, n_unresolved, crr_gtc_id
     gtc_members: pl.DataFrame  # gtc_id, branch_id, branch_index, factor (signed with the branch orientation)
     settlement_points: pl.DataFrame  # settlement_point_id, kind, n_buses, weight_dropped
@@ -164,14 +166,14 @@ def build_network(snapshot_id: str, core: CoreTables, options: Options | None = 
     kept, dropped_branches, dropped_buses = _main_component(core.branch, bus_rows, bus_of, ends)
     buses, slack, slack_source = _buses(bus_rows, kept, dropped_buses)
     branches = _branches(kept, core.branch_rating, buses, options, dam)
-    contingencies, dropped_contingencies = _contingencies(core, branches)
+    contingencies, contingency_points, dropped_contingencies = _contingencies(core, branches)
     gtcs, gtc_members = _gtcs(core, kept, branches)
     settlement_points, settlement_point_buses = _settlement_points(core, bus_rows, buses)
     for name, frame in (("dropped_branches", dropped_branches), ("dropped_buses", dropped_buses), ("dropped_contingencies", dropped_contingencies)):
         unknown = set(frame["reason"].unique()) - set(REGISTER_ROWS[name])
         if unknown:
             raise ValueError(f"{name} reason(s) {sorted(unknown)} have no row in docs/assumptions.md")
-    return Network(snapshot_id, options, slack, slack_source, buses, branches, contingencies, gtcs, gtc_members,
+    return Network(snapshot_id, options, slack, slack_source, buses, branches, contingencies, contingency_points, gtcs, gtc_members,
                    settlement_points, settlement_point_buses, dropped_branches, dropped_buses, dropped_contingencies)
 
 
@@ -229,8 +231,9 @@ def _branches(kept: pl.DataFrame, ratings: pl.DataFrame, buses: pl.DataFrame, op
                     "base_limit_mw", "contingency_limit_mw", "is_limited", "is_monitored", "is_secured"))
 
 
-def _contingencies(core: CoreTables, branches: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """Step 4: every contingency as the indexes of the branches it removes, plus the branch ends its split-bus rows move (NAM-09)."""
+def _contingencies(core: CoreTables, branches: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    """Step 4: every contingency as the indexes of the branches it removes, plus the branch ends its split-bus rows move (NAM-09);
+    the settlement points ERCOT's rows name under each contingency (NAM-07); and the contingencies dropped as empty."""
     outages = core.contingency_outage.join(branches.select("branch_id", pl.col("index").alias("branch_index")), on="branch_id", how="left")
     is_branch = pl.col("element_kind").is_in(["line", "transformer", "branch"]) & (pl.col("operation") == "outage")
     is_split = (pl.col("operation") == "split_bus") & pl.col("branch_index").is_not_null() & pl.col("split_end").is_not_null()
@@ -257,7 +260,9 @@ def _contingencies(core: CoreTables, branches: pl.DataFrame) -> tuple[pl.DataFra
                              "has_split_bus", "split_branch_indexes", "split_ends", "n_split_unapplied", "is_empty")
                      .sort("contingency_id"))
     dropped = contingencies.filter(pl.col("is_empty")).select("contingency_id", pl.lit("empty").alias("reason"), "n_dropped", "n_unresolved", "n_other_rows")
-    return contingencies.filter(~pl.col("is_empty")), dropped  # RAT-10
+    points = (core.contingency_outage.filter(pl.col("element_kind") == "settlement_point")
+              .select("contingency_id", "settlement_point_id", "operation").unique().sort(pl.all()))
+    return contingencies.filter(~pl.col("is_empty")), points, dropped  # RAT-10
 
 
 def _gtcs(core: CoreTables, kept: pl.DataFrame, branches: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:

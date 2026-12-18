@@ -15,7 +15,8 @@ def _core(bus_like: pl.DataFrame, branch: pl.DataFrame, rating: pl.DataFrame) ->
     branch = branch.with_columns(pl.col("from_node").alias("from_bus_number"), pl.col("to_node").alias("to_bus_number"), pl.lit(False).alias("is_name_reversed"))
     empty = lambda **schema: pl.DataFrame(schema=schema)
     return CoreTables(bus, pl.DataFrame(schema=NODE_SCHEMA), branch, rating, empty(contingency_id=pl.String, has_split_bus=pl.Boolean),
-                      empty(contingency_id=pl.String, element_kind=pl.String, operation=pl.String, branch_id=pl.String, is_resolved=pl.Boolean, split_end=pl.String),
+                      empty(contingency_id=pl.String, element_kind=pl.String, operation=pl.String, branch_id=pl.String, is_resolved=pl.Boolean, split_end=pl.String,
+                            settlement_point_id=pl.String),
                       empty(gtc_id=pl.String, source=pl.String, limit_mw=pl.Float64, crr_gtc_id=pl.String),
                       empty(gtc_id=pl.String, branch_id=pl.String, factor=pl.Float64, flow_direction=pl.String, is_resolved=pl.Boolean),
                       empty(settlement_point_id=pl.String, kind=pl.String), empty(settlement_point_id=pl.String, bus_key=pl.String, weight=pl.Float64, is_resolved=pl.Boolean))

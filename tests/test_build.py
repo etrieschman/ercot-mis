@@ -58,7 +58,7 @@ def _dam(tmp_path):
     package.write_bytes(zipped({
         "DAM09152026_001.RAW": bare, "DAM09152026_002.RAW": bare,
         "DAM09152026_Ln_001.csv": DAM_LINES, "DAM09152026_Ln_002.csv": DAM_LINES.replace(b"\n1, ", b"\n2, "),
-        "README_DAM09152026.txt": b"notes",
+        "README_DAM09152026.txt": b"notes", "DAM09152026_SpCtg.csv": _headers(dam_parser.SETTLEMENT_POINT_CONTINGENCIES),
         **{f"DAM09152026_{kind}_{hour}.csv": _headers(columns) for hour in ("001", "002") for kind, columns in
            (("Xf", dam_parser.TRANSFORMERS), ("Gn", dam_parser.GENERATORS), ("Ld", dam_parser.LOADS), ("Sp", dam_parser.SETTLEMENT_POINTS),
             ("Hb", dam_parser.HUB_BUSES), ("Ctg", dam_parser.CONTINGENCIES))},

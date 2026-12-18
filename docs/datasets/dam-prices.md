@@ -53,6 +53,10 @@ date is in the rows, so the raw rows have no `operating_date` column.
   under that contingency a point's weights are renormalized over the buses still
   connected, and a point with no bus left has no sensitivity (PRC-03). The report carries
   the residual under that rule and under plain weights.
+- **Settlement points a contingency's rows remove** (NAM-07). The DAM package names the
+  settlement points each contingency acts on. A point an outage row names takes no term
+  from a constraint binding under that contingency, as a point with no bus left. The
+  report carries the residual at those points with the row applied and without.
 
 ## ERCOT quirks
 
@@ -79,7 +83,8 @@ date is in the rows, so the raw rows have no `operating_date` column.
 `checks/prices.py` writes one report per DAM hour under `data/reports/prices/`: how many
 binding rows resolve to a branch, a contingency or a GTC and how each was applied; the
 residual at the settlement points, overall, by kind and for combined-cycle trains (SP-05);
-ERCOT's `SpCtg` cut-off lists against ours (NAM-07); the base-case de-energized list
+the points ERCOT's contingency rows name, and the points our solve cuts off against them
+(NAM-07); the base-case de-energized list
 against the points our network has no bus for (NAM-07, TOP-05); and the price spread
 inside each electrically similar group. `checks/ldf.py` compares the published load
 distribution factors with the `Ld` file's substation shares for one hour (SP-02).

@@ -91,6 +91,12 @@ def topology(net: Network) -> Topology:
     )
 
 
+def listed_points(net: Network, operation: str) -> dict[str, set[str]]:
+    """The settlement points ERCOT's rows of one ``operation`` name under each contingency, by contingency key (NAM-07)."""
+    rows = net.contingency_settlement_points.filter(pl.col("operation") == operation)
+    return {k: set(g["settlement_point_id"]) for (k,), g in rows.group_by(name_key(pl.col("contingency_id")))}
+
+
 def resolve(rows: Iterable[Row], topo: Topology, system: DcSystem, gtcs: dict[str, tuple[tuple[tuple[int, float], ...], str]],
             sign_of: Callable[[object, int, int], float | None], systems: dict[str, DcSystem] | None = None) -> Resolved:
     """Every row resolved onto the network ``topo`` describes, with ``system`` its base-case solve.

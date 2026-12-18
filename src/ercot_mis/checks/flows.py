@@ -2,9 +2,10 @@
 
 For one DAM hour, the net injection per settlement point (``session.injections``, INJ-01) is spread
 onto buses by the network's settlement point weights and solved as DC flows, in the base case and
-under each binding contingency. The report holds our flow at every binding row of NP4-191-CD against
-ERCOT's, the base-case loading of every enforced branch against its limit, and the MW the network
-could not place or the slack absorbed.
+under each binding contingency, without the awards at the settlement points ERCOT's rows remove
+under it (NAM-07). The report holds our flow at every binding row of NP4-191-CD against ERCOT's,
+the base-case loading of every enforced branch against its limit, and the MW the network could not
+place or the slack absorbed.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import polars as pl
 from ..out.network import Network
 from ..out.shift_factors import DcSystem
 from . import delivery_days, histogram, modelled_days, quantiles, write_report
-from .binding import hour_rows, resolve_dam
+from .binding import hour_rows, listed_points, resolve_dam
 
 LOADING_BINS = [0.0, 0.5, 0.9, 1.0, 1.05, 1.2, np.inf]  # loading is rounded to 6 decimals first: a branch at its limit stays at it
 
@@ -47,6 +48,7 @@ def check_hour(session, snapshot_id: str, q_day: pl.DataFrame) -> dict | None:
         return result
     resolved = resolve_dam(session, snapshot_id, net, system, shadow)
     flows = {None: base}  # per contingency solved: the post-contingency flows
+    outage_rows = listed_points(net, "outage")
     compared = []  # (ours, ERCOT's, limit, outcome)
     for row in resolved.bindings:
         if row.system is None or row.flow_mw is None:
@@ -56,7 +58,9 @@ def check_hour(session, snapshot_id: str, q_day: pl.DataFrame) -> dict | None:
         else:
             key = row.contingency if row.system is not system else None
             if key not in flows:
-                flows[key] = row.system.flows(x)
+                # A settlement point ERCOT's rows remove under the contingency injects nothing; the slack absorbs its award (NAM-07).
+                gone = outage_rows.get(key, ())
+                flows[key] = row.system.flows(bus_injections(net, q.filter(~pl.col("settlement_point").is_in(list(gone))))[0] if gone else x)
             ours = row.sign * flows[key][row.branch]
         compared.append((float(ours), float(row.flow_mw), float(row.limit_mw) if row.limit_mw is not None else np.nan, row.outcome))
 

@@ -29,7 +29,7 @@ VERSION = 11
 TABLES = ("bus", "node", "branch", "branch_rating", "contingency", "contingency_outage", "gtc", "gtc_member",
           "settlement_point", "settlement_point_bus", "load")
 DAM_TABLES = ("psse_bus", "psse_branch", "psse_transformer", "psse_load", "dam_lines", "dam_transformers", "dam_generators", "dam_loads",
-              "dam_settlement_points", "dam_hub_buses", "dam_contingencies")
+              "dam_settlement_points", "dam_hub_buses", "dam_contingencies", "dam_settlement_point_contingencies")
 CRR_TABLES = ("psse_bus", "psse_branch", "psse_transformer", "psse_load", "crr_mapping_autos", "crr_mapping_lines", "crr_sources_and_sinks",
               "crr_monitored_lines_and_transformers", "crr_contingencies", "crr_non_thermal_constraints")
 AWARD_TABLES = {"gen": "dam_60d_gen_resource_data", "esr": "dam_60d_esr_data", "energy_only_offers": "dam_60d_energy_only_offer_awards",
@@ -154,7 +154,7 @@ def _dam_snapshot(r: dict[str, pl.DataFrame], gtl: pl.DataFrame, crosswalk: pl.D
     buses = bus.dam_buses(r["psse_bus"], r["dam_lines"], r["dam_transformers"], r["dam_generators"], r["dam_loads"], r["dam_settlement_points"])
     nodes = pl.DataFrame(schema=bus.NODE_SCHEMA)  # a bus-branch model has no nodes
     branches, ratings = branch.dam_branches(buses, r["psse_branch"], r["psse_transformer"], r["dam_lines"], r["dam_transformers"])
-    contingencies, outages = contingency.dam_contingencies(branches, buses, r["dam_contingencies"])
+    contingencies, outages = contingency.dam_contingencies(branches, buses, r["dam_contingencies"], r["dam_settlement_point_contingencies"])
     gtcs, members = gtc.dam_gtcs(gtl, crosswalk)
     points, point_buses = settlement_point.dam_settlement_points(buses, r["dam_settlement_points"], r["dam_hub_buses"], r["dam_loads"], r["dam_generators"])
     return dict(zip(TABLES, (buses, nodes, branches, ratings, contingencies, outages, gtcs, members, points, point_buses, load.dam_loads(buses, r["psse_load"], r["dam_loads"]))))
